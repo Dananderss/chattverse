@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Sidan får bara läsa lokala filer. Inget kan hämtas från eller skickas till nätet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src file:; media-src file:">
+<title>Chattens värld</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f3ef;--yta:#fff;--text:#22242a;--svag:#666a73;--kant:#d9d7d0;--accent:#1f6f64;--bubbla:#e6f0ee}
+@media(prefers-color-scheme:dark){:root{--bg:#17191c;--yta:#212429;--text:#e8e6e1;--svag:#a0a4ad;--kant:#363a41;--accent:#6cc4b6;--bubbla:#29383a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--kant);padding:12px 20px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+h1{font-size:18px;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+button{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--kant)}
+button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+input,select{font:inherit;color:inherit;background:var(--yta);border:1px solid var(--kant);border-radius:6px;padding:5px 10px;flex:1 1 200px;max-width:340px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+section{padding:16px 20px;min-width:0}
+#samtal{position:sticky;top:58px;height:calc(100vh - 58px);overflow:auto;border-left:1px solid var(--kant)}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}#samtal{position:static;scroll-margin-top:170px;height:auto;border-left:0;border-top:1px solid var(--kant)}}
+.post{display:block;width:100%;text-align:left;background:var(--yta);border:1px solid var(--kant);border-radius:8px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere}
+.post:hover,.post.vald{border-color:var(--accent)}
+.post b{display:block;font-size:17px}
+.svag{color:var(--svag);font-size:14px}
+.dag{color:var(--svag);font-size:14px;margin:14px 0 4px}
+details{border:1px solid var(--kant);border-radius:8px;margin-bottom:10px;background:var(--yta)}
+summary{cursor:pointer;padding:10px 14px}
+.samtal{padding:0 10px 10px}
+.val{display:block;margin-bottom:8px;cursor:pointer}
+.val input,.val select{flex:none;width:auto}
+.m{padding:6px 12px;margin:4px 0;border-radius:8px;overflow-wrap:anywhere;white-space:pre-wrap}
+.m.traff{background:var(--bubbla)}
+.m b{margin-right:8px}
+.m img,.m video{display:block;max-width:100%;max-height:360px;margin-top:6px;border-radius:6px}
+.m audio{display:block;width:100%;margin-top:6px}
+</style>
+</head>
+<body>
+<header><h1>Chattens värld</h1><nav id="flikar"></nav><input id="sok" type="search" placeholder="Sök" aria-label="Sök"></header>
+<main><section id="lista"></section><section id="samtal" aria-live="polite"><p class="svag">Välj något till vänster för att läsa originalmeddelandena.</p></section></main>
+<script>
+const D = /*DATA*/null;
+const M = D.meddelanden, $ = id => document.getElementById(id);
+const FLIKAR = [["platser","Platser"],["personer","Personer"],["jargong","Jargong"],["hojdpunkter","Höjdpunkter"],["scener","Scener"],["utlagg","Långa utlägg"],["samtal","Samtal"],["alla","Alla meddelanden"]];
+const TAK = 300;
+D.scener = D.hojdpunkter.filter(h=>h.typ==="scen");
+let flik = "platser", baraTomma = false, ordning = "langd";
+const TOMMA = new Set(D.utan_traff);
+
+// Allt chattinnehåll skrivs som ren text, aldrig som HTML.
+function el(tagg, klass, text){const e=document.createElement(tagg);if(klass)e.className=klass;if(text!=null)e.textContent=text;return e}
+
+function meddelande(i, traff){
+  const m=M[i], e=el("div","m"+(traff?" traff":""));
+  e.append(el("b",null,m.vem), el("span","svag",m.tid.slice(11)), "\n"+m.text);
+  if(m.media){
+    const url="../"+encodeURIComponent(m.media);
+    if(m.typ==="bild"){const b=el("img");b.src=url;b.alt=m.media;b.loading="lazy";e.append(b)}
+    else if(m.typ==="video"||m.typ==="ljud"){const v=el(m.typ==="video"?"video":"audio");v.src=url;v.controls=true;v.preload="none";e.append(v)}
+    else{const a=el("a",null,m.media);a.href=url;e.append(a)}
+  }
+  return e;
+}
+
+// Vilket samtal varje meddelande hör till.
+const HEMMA=[]; D.samtal.forEach(([a,b],n)=>{for(let i=a;i<b;i++)HEMMA[i]=n});
+const antal=(n,ett,flera)=>`${n} ${n===1?ett:flera}`;
+const datum=t=>new Date(t.slice(0,10)+"T12:00").toLocaleDateString("sv-SE",{day:"numeric",month:"short",year:"numeric"});
+function tidsspann([a,b]){
+  const x=M[a].tid, y=M[b-1].tid;
+  return `${datum(x)}, ${x.slice(11)}`+(x===y?"":`–${x.slice(0,10)===y.slice(0,10)?"":datum(y)+", "}${y.slice(11)}`);
+}
+
+// Visar alltid hela samtal, med träffarna markerade.
+function visa(rader, titel){
+  const mal=$("samtal"), traff=new Set(rader), nr=[...new Set(rader.map(i=>HEMMA[i]))];
+  mal.replaceChildren(el("h2",null,titel));
+  if(nr.length>TAK) mal.append(el("p","svag",`Visar de första ${TAK} av ${nr.length} samtalen.`));
+  nr.slice(0,TAK).forEach((n,ordning)=>{
+    const [a,b]=D.samtal[n], d=el("details"), h=el("summary");
+    const t=rader.filter(i=>HEMMA[i]===n).length;
+    h.append(el("b",null,tidsspann([a,b])), el("div","svag",antal(b-a,"meddelande","meddelanden")+(t<b-a?", "+antal(t,"markerat","markerade"):"")));
+    d.append(h);
+    const fyll=()=>{
+      if(d.children.length>1) return;
+      const c=el("div","samtal"); let dag=M[a].tid.slice(0,10);
+      for(let i=a;i<b;i++){
+        const idag=M[i].tid.slice(0,10);
+        if(idag!==dag){c.append(el("div","dag",datum(M[i].tid)));dag=idag}
+        c.append(meddelande(i,t<b-a&&traff.has(i)));
+      }
+      d.append(c);
+    };
+    d.ontoggle=()=>{if(d.open)fyll()};
+    if(!ordning){fyll();d.open=true}
+    mal.append(d);
+  });
+  mal.scrollTop=0;
+  if(innerWidth<=800) mal.scrollIntoView();
+  // I långa samtal: rulla fram till den första markerade raden.
+  const f=mal.querySelector(".traff");
+  if(f&&innerWidth>800) mal.scrollTop=Math.max(0,f.getBoundingClientRect().top-mal.getBoundingClientRect().top-140);
+}
+
+function kort(titel, text, fot, rader){
+  const k=el("button","post");
+  k.append(el("b",null,titel), el("span",null,text), el("div","svag",fot));
+  k.onclick=()=>{document.querySelectorAll(".vald").forEach(x=>x.classList.remove("vald"));k.classList.add("vald");visa(rader,titel)};
+  return k;
+}
+
+function rita(){
+  $("flikar").replaceChildren(...FLIKAR.map(([id,namn])=>{
+    const b=el("button",null,D[id]?`${namn} ${D[id].length}`:namn);
+    b.setAttribute("aria-pressed",id===flik); b.onclick=()=>{flik=id;rita();scrollTo(0,0)}; return b}));
+  const q=$("sok").value.trim().toLowerCase(), mal=$("lista"), har=(...t)=>!q||t.join(" ").toLowerCase().includes(q);
+  mal.replaceChildren();
+  if(flik==="alla"){
+    if(!q){mal.append(el("p","svag","Skriv i sökrutan för att söka i alla meddelanden."));return}
+    const t=[]; M.forEach((m,i)=>{if(har(m.vem,m.text))t.push(i)});
+    mal.append(el("p","svag",t.length>TAK?`${t.length} träffar, visar ${TAK}.`:antal(t.length,"träff","träffar")));
+    t.slice(0,TAK).forEach(i=>mal.append(kort(M[i].vem,M[i].text||M[i].media,M[i].tid,[i])));
+    return;
+  }
+  const spann=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+  if(flik==="utlagg"||flik==="samtal"){
+    const poster=flik==="utlagg"
+      ? D.utlagg.map(u=>({a:u.fran,b:u.till,fot:`${datum(M[u.fran].tid)}, ${u.tecken} tecken`,titel:M[u.fran].vem}))
+      : D.samtal.map(([a,b],n)=>({a,b,n,skratt:D.skratt[n]})).filter(x=>!baraTomma||TOMMA.has(x.n)).map(({a,b,skratt})=>({a,b:b-1,skratt,titel:tidsspann([a,b]),fot:antal(b-a,"meddelande","meddelanden")+(skratt?`, ${skratt} skratt`:"")+", "+[...new Set(M.slice(a,b).map(m=>m.vem))].join(", ")})).sort((x,y)=>(ordning==="skratt"?y.skratt-x.skratt:0)||(y.b-y.a)-(x.b-x.a));
+    if(flik==="samtal"){
+      const l=el("label","val"), c=el("input"); c.type="checkbox"; c.checked=baraTomma;
+      c.onchange=()=>{baraTomma=c.checked;rita()};
+      l.append(c,` Visa bara samtal som Gemma läste utan att lyfta fram något (${TOMMA.size} av ${D.lasta})`);
+      const v=el("label","val","Ordning "), o=el("select");
+      for(const [id,namn] of [["langd","Längst först"],["skratt","Mest skratt först"]]){const x=el("option",null,namn);x.value=id;o.append(x)}
+      o.value=ordning; o.onchange=()=>{ordning=o.value;rita()};
+      v.append(o); mal.append(l,v);
+    }
+    const t=poster.filter(x=>!q||spann(x.a,x.b).some(i=>har(M[i].vem,M[i].text)));
+    mal.append(el("p","svag",`${t.length} st${flik==="utlagg"?", längst först":""}${t.length>TAK?`. Visar ${TAK}.`:""}`));
+    for(const x of t.slice(0,TAK)){
+      const text=spann(x.a,Math.min(x.b,x.a+5)).map(i=>M[i].text).filter(Boolean).join(" ");
+      mal.append(kort(x.titel,text.length>220?text.slice(0,220)+"…":text,x.fot,spann(x.a,x.b)));
+    }
+    return;
+  }
+  for(const p of D[flik]){
+    if(flik==="hojdpunkter"||flik==="scener"){
+      if(!har(p.rubrik,p.varfor,p.plats))continue;
+      const r=[];for(let i=p.fran;i<=p.till;i++)r.push(i);
+      mal.append(kort(p.rubrik,p.varfor,[M[p.fran].tid.slice(0,10),p.plats,`${p.poang} av 5`].filter(Boolean).join(", "),r));
+    }else{
+      if(!har(p.namn,p.beskrivning,...p.aven))continue;
+      const fot=[`${p.rader.length} ${p.rader.length===1?"meddelande":"meddelanden"}`]; if(p.pahittad)fot.unshift(flik==="personer"?"rollfigur":"påhittad"); if(p.media.length)fot.push(`${p.media.length} ${p.media.length===1?"mediefil":"mediefiler"}`); if(p.aven.length)fot.push("även: "+p.aven.join(", ")); if(p.kanske.length)fot.push("kanske samma som: "+p.kanske.join(", "));
+      mal.append(kort(p.namn,p.beskrivning,fot.join(", "),p.rader));
+    }
+  }
+  if(!mal.children.length) mal.append(el("p","svag",q?"Inget matchar sökningen.":"Inget hittades."));
+}
+$("sok").oninput=rita;
+rita();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# Repot är publikt. Allt i roten är undantaget tills det släpps in här nedanför.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/sortering/
+!/motor/
+
+# Chatt, media, planering och exempel ur chatten
+privat/
+_chattverse/
+_chat.txt
+*.zip
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.heic
+*.mp4
+*.mov
+*.webm
+*.opus
+*.ogg
+*.m4a
+*.mp3
+*.wav
+*.pdf
+*.docx
+
+# Undantag: påhittad testchatt
+!/sortering/test/scen/_chat.txt
+
+# Skräp
+__pycache__/
+node_modules/
+*.log
+*.tmp
