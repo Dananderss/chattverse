@@ -256,3 +256,8 @@ body:not(.gast) .figurkategori{display:none}
 .lapp{max-width:min(720px,92vw);max-height:92vh;overflow:auto;padding:14px;border:0;background:#f4f0e4;color:#4b4d52;box-shadow:0 18px 60px #0009;rotate:-1.2deg;cursor:pointer}
 .lapp img{display:block;max-width:100%;max-height:52vh}
 .lapp p{margin:12px 6px 4px 40px;font:20px/1.45 'Segoe Print','Bradley Hand',cursive;white-space:pre-line}
+#fotonotis{width:100%;box-sizing:border-box;font:inherit;resize:vertical}
+#foto.anteckning :is(#fotofraga,#fotoclaude),#foto:not(.anteckning) :is(#fotospara,#fotoalla){display:none}
+#anteckna{position:fixed;left:16px;bottom:16px;z-index:2}
+body:has(#maklare:not([hidden])) #anteckna{left:346px}
+body:has(#start:not([hidden])) #anteckna{display:none}

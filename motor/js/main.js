@@ -22,6 +22,7 @@ import { Samlare } from './samla.js';
 import { Vader } from './vader.js';
 import { Pek } from './pek.js';
 import { Vikkarta } from './vikkarta.js';
+import { Anteckna } from './anteckna.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
 let toastTid;
@@ -78,6 +79,7 @@ function byggLage(pa) {
 }
 new Byggpanel(bygg);   // efter gästkollen, så att panelen vet vem som bygger
 const vikkarta = new Vikkarta({ varld, spelare, jag, sagTill, bygg });   // efter panelen, som ordnar om redigeraren
+if (!jag.gast) new Anteckna({ foto, maklare, varld, bygg, dialog, kamera, sagTill, igang: () => igang, vidStang: maklare.vidStang });
 $('ga').onclick = () => {
   gaIn(); if (!jag.fraga || pek.pa) return;   // på pekskärm går det inte att bygga, så frågan väntar till en dator
   jag.fraga = false; byggfraga((far, val) => { if (far) andra.vidBygg(true); else if (val === 'egen') sagTill('Dan får se ditt svar.', 5000); });
@@ -116,4 +118,5 @@ window.verse.pek?.knapp('Karta', () => vikkarta.vaxla());
 const fraga = new URLSearchParams(location.search);
 if (fraga.get('uppslag')) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
 if (fraga.get('ga')) sagTill(karaktarer.gaTill(fraga.get('ga')) ? 'Du står framför det du letade efter. Klicka på Gå in.' : `Hittar inte ${fraga.get('ga')} i den här världen.`, 8000);
+if (fraga.get('sta')) { const [x, y, z, vrid, lut] = fraga.get('sta').split(',').map(Number); if ([x, y, z].every(Number.isFinite)) { spelare.stallTill([x, y, z], vrid || 0); spelare.lut = THREE.MathUtils.degToRad(lut || 0); } }   // dit en anteckning gjordes
 if (fraga.has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar

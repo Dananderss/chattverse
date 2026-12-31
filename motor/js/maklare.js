@@ -269,7 +269,8 @@ export class Foto {
     this.valj('penna');
   }
   valj(v) { this.v = v; document.querySelectorAll('[data-foto]').forEach(b => b.classList.toggle('pa', b.dataset.foto === v)); $('fototextrad').hidden = v !== 'text'; }
-  ta() {   // bilden tas utan markeringar och paneler
+  ta(anteckning = false) {   // bilden tas utan markeringar och paneler
+    $('foto').classList.toggle('anteckning', anteckning); $('fotostatus').textContent = '';
     const { hjalp, ram } = this.bygg, f = [hjalp.visible, ram.visible]; hjalp.visible = ram.visible = false;
     this.rit.render(this.scen, this.kamera);
     const d = this.rit.domElement, k = Math.min(1, 1280 / d.width); this.c.width = Math.round(d.width * k); this.c.height = Math.round(d.height * k);

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="sv">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anteckningar från spelet</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:#f5f4ee;--kort:#fff;--text:#1d1d1b;--svag:#5f5d57;--linje:#d8d5ca;--lank:#1f55c4}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1d1f;--kort:#26292c;--text:#eee;--svag:#aaa;--linje:#3c4044;--lank:#8fb4ff}}
+body{font:16px/1.5 system-ui;margin:0 auto;padding:1.5rem 1rem 4rem;max-width:860px;background:var(--bg);color:var(--text)}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:2rem 0 .6rem}.svag{color:var(--svag);font-size:.9rem}a{color:var(--lank)}
+article{background:var(--kort);border:1px solid var(--linje);border-radius:10px;padding:.9rem 1rem;margin:.8rem 0}
+article header{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}article img{display:block;width:100%;border-radius:6px;margin:.6rem 0}
+article.klar img{max-width:320px}
+.rad{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+button{font:inherit;padding:.35rem .8rem;border:1px solid var(--linje);border-radius:7px;background:var(--bg);color:var(--lank);cursor:pointer}
+textarea{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--linje);border-radius:7px;padding:.4rem .6rem;min-height:2.4rem;resize:vertical;field-sizing:content}
+.svar{border-left:3px solid var(--linje);padding-left:.7rem;margin:.5rem 0;white-space:pre-line}
+#status{position:sticky;bottom:0;background:var(--bg);padding:.4rem 0;min-height:1.4rem}
+</style>
+<h1>Anteckningar från spelet</h1>
+<p class="svag">Tryck J i spelet för att göra en anteckning. Texten går att ändra här och sparas när du klickar utanför rutan.</p>
+<main></main>
+<div id="status" role="status" class="svag"></div>
+<script type="module">
+const el = (n, e = {}, ...b) => { const x = Object.assign(document.createElement(n), e); x.append(...b); return x; };
+const status = t => { document.getElementById('status').textContent = t; };
+async function hamta(vag, data) {
+  const s = await fetch(vag, data && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }), d = await s.json();
+  if (!s.ok) throw new Error(d.fel); return d;
+}
+const prova = async f => { try { await f(); return true; } catch (e) { status(e instanceof TypeError ? 'Ingen kontakt med servern. Det du skrev är inte sparat.' : e.message); return false; } };
+const NYA = 8791;
+let nyckel = '';
+
+// Öppnar rätt stad där anteckningen gjordes. Nya staden startas först om det behövs. Fönstret öppnas direkt, annars stoppar webbläsaren det.
+async function gaTill(a) {
+  const l = a.lage, fraga = `?sta=${[...l.kamera, l.vridning, l.lutning].join(',')}`, nya = a.stad === 'Nya staden';
+  if (!nya) return void open(`http://localhost:${location.port === String(NYA) ? 8767 : location.port}/${fraga}`);
+  const f = open('about:blank'); let d = await hamta('/api/todo');
+  if (!d.staden) {
+    status('Startar nya staden …'); await hamta('/api/oppna', { vad: 'nya-staden', tyst: true });
+    for (let i = 0; i < 40 && !d.staden; i++) { await new Promise(r => setTimeout(r, 750)); d = await hamta('/api/todo'); }
+    if (!d.staden) { f?.close(); return status('Staden startade inte. Starta den från todo-listan.'); }
+  }
+  status(''); if (f) f.location = `http://localhost:${NYA}/${fraga}`;
+}
+function kort(a) {
+  const klar = a.status === 'atgardad', s = a.sikte ?? {}, l = a.lage ?? {};
+  const andra = data => prova(async () => { await hamta('/api/anteckningar', { id: a.id, ...data }); nyckel = ''; await las(true); });
+  const text = el('textarea', { value: a.text, rows: 1, placeholder: 'Skriv vad det gäller', ariaLabel: `Texten i ${a.id}` });
+  text.onchange = async () => { const t = text.value; if (await prova(() => hamta('/api/anteckningar', { id: a.id, text: t, fore: a.text }))) { a.text = t.trim(); status(`${a.id} är sparad.`); } };
+  const svar = el('textarea', { rows: 1, placeholder: 'Lägg till en kommentar', ariaLabel: `Kommentar till ${a.id}` }); svar.dataset.svar = a.id;
+  const var_ = [a.stad, l.plats, l.klockan && `kl ${l.klockan}`, a.bygger && 'kreativt läge', s.namn && `siktade på ${s.namn}`, l.markerat && `markerat: ${l.markerat}`].filter(Boolean).join(', ');
+  return el('article', { id: a.id, className: klar ? 'klar' : '' },
+    el('header', {}, el('b', { textContent: `${a.id}${klar ? ', åtgärdad' : ''}` }), el('span', { className: 'svag', textContent: a.tid.slice(0, 16) })),
+    el('a', { href: `/api/anteckningar/${a.id}.jpg`, target: '_blank' }, el('img', { src: `/api/anteckningar/${a.id}.jpg`, alt: `Skärmbilden till ${a.id}`, loading: 'lazy' })),
+    text, el('p', { className: 'svag', textContent: var_ }), ...a.svar.map(x => el('div', { className: 'svar' }, el('span', { className: 'svag', textContent: `${x.fran}, ${x.tid}\n` }), x.text)), svar,
+    el('div', { className: 'rad' }, el('button', { textContent: 'Spara kommentar', onclick: () => { const t = svar.value; if (!t.trim()) return svar.focus(); svar.value = ''; andra({ svar: t }).then(ok => { if (!ok) svar.value = t; }); } }),
+      el('button', { textContent: klar ? 'Inte åtgärdad' : 'Markera som åtgärdad', onclick: () => andra({ status: klar ? 'ny' : 'atgardad' }) }),
+      ...(l.kamera ? [el('button', { textContent: 'Gå dit', onclick: () => prova(() => gaTill(a)) })] : []),
+      el('button', { textContent: 'Ta bort', onclick: () => { if (confirm(`Ta bort ${a.id}?`)) andra({ bort: true }); } })));
+}
+function rita(d) {
+  const ny = JSON.stringify(d); if (ny === nyckel) return; nyckel = ny;
+  const kvar = [...document.querySelectorAll('[data-svar]')].map(t => [t.dataset.svar, t.value]), del = (namn, v) => v.length ? [el('h2', { textContent: `${namn} (${v.length})` }), ...v.map(kort)] : [];
+  document.querySelector('main').replaceChildren(...del('Inte åtgärdade', d.filter(a => a.status !== 'atgardad')), ...del('Åtgärdade', d.filter(a => a.status === 'atgardad')), ...(d.length ? [] : [el('p', { textContent: 'Inga anteckningar än.' })]));
+  for (const [id, v] of kvar) if (v) { const t = document.querySelector(`[data-svar="${id}"]`); if (t) t.value = v; }
+}
+// Nya anteckningar syns av sig själva, men inte medan man skriver.
+const las = tvinga => prova(async () => { if (tvinga || document.activeElement?.tagName !== 'TEXTAREA') rita((await hamta('/api/anteckningar')).anteckningar); });
+await las(); if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); setInterval(() => { if (!document.hidden) las(); }, 10000);
+</script>
+</html>

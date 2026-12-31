@@ -20,6 +20,7 @@
 <div id="bubbla" hidden><svg id="bubbelram"><path/><path/></svg><span id="bubbeltext"></span></div>
 <div id="replik" hidden><span id="repliktext"></span><span class="replikknappar"><button id="rpaus" title="Q">Pausa</button> <button id="rslut">Avsluta</button></span></div>
 <div id="toast"></div>
+<div id="anteckna"><button id="antecknaknapp" title="J" hidden>Anteckna <kbd>J</kbd></button></div>
 
 <div id="start">
   <div class="ruta">
@@ -45,6 +46,7 @@
       <tr><td><kbd>V</kbd></td><td>se dig själv bakifrån</td></tr>
       <tr><td><kbd>C</kbd></td><td>ändra din figur</td></tr>
       <tr><td><kbd>M</kbd></td><td>prata med Mäklaren</td></tr>
+      <tr id="antecknarad"><td><kbd>J</kbd></td><td>anteckna, med en bild att rita på</td></tr>
       <tr><td><kbd>L</kbd></td><td>läs och sök i chatten</td></tr>
       <tr id="uppslagsrad"><td><kbd>U</kbd></td><td>encyklopedin</td></tr>
       <tr id="karaktarsrad"><td><kbd>K</kbd></td><td>alla karaktärer</td></tr>
@@ -164,8 +166,9 @@
     <span class="rad"><input type="color" id="fotofarg" value="#ff2d2d" aria-label="Färg"><button id="fotoangra">Ångra</button></span></div>
   <label id="fototextrad" hidden>Text <input id="fototext" value="Här!"></label>
   <canvas id="fotoduk"></canvas>
-  <label>Kommentar <input id="fotonotis" placeholder="Vad vill du visa?"></label>
-  <div class="rad"><button id="fotostang">Stäng</button><span><button id="fotofraga">Fråga Mäklaren</button> <button id="fotoclaude" class="pa">Till Claude</button></span></div>
+  <label>Kommentar <textarea id="fotonotis" rows="2" placeholder="Vad vill du visa?"></textarea></label>
+  <div id="fotostatus" class="svag" role="status"></div>
+  <div class="rad"><span><button id="fotostang">Stäng</button> <a id="fotoalla" href="/anteckningar/" target="_blank">Alla anteckningar</a></span><span><button id="fotofraga">Fråga Mäklaren</button> <button id="fotoclaude" class="pa">Till Claude</button> <button id="fotospara" class="pa" title="Ctrl+Enter">Spara anteckning</button></span></div>
 </dialog>
 
 <dialog id="maleri">

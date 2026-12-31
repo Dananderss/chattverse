@@ -20,8 +20,8 @@ export class Modal {
     addEventListener('blur', () => this.slut(false));
   }
   starta(vad) {
-    const b = this.bygg, o = b.varld.objekt[b.id], g = b.varld.grupper.get(b.id);
-    if (!o || o.last || this.nu) return;
+    const b = this.bygg, g = b.varld.grupper.get(b.id); if (!b.varld.objekt[b.id] || b.varld.objekt[b.id].last || this.nu) return;
+    b.varld.liv?.fatta(b.id); const o = b.nu();   // en figur flyttas från där den står
     b.grepp.enabled = false; b.hjalp.visible = false; b.varld.pausad = true;
     b.spelare.sparr = true; b.spelare.tangent.clear();
     this.nu = { vad, o, g, axel: null, skrivet: '', mal: vad === 'storlek' ? 1 : vad === 'vrid' ? 0 : new THREE.Vector3(), d0: null };

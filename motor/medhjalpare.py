@@ -52,6 +52,13 @@ status = {"lage": "startar", "text": "Startar Gemma"}
 _process = None
 
 
+def anvand(privat):
+    """Läser och sparar i en annan privat mapp. Nya staden har samma Mäklare, minne och logg som den vanliga världen."""
+    global PRIVAT, CHATT, MAPP, FORSLAG, LOGG, BILDER
+    PRIVAT, CHATT, MAPP = privat, privat / "chatt" / "_chat.txt", privat / "medhjalpare"
+    FORSLAG, LOGG, BILDER = MAPP / "forslag.json", MAPP / "LOGG.md", MAPP / "bilder"
+
+
 def _egen(namn, vem):
     """Filen som hör till personen. Dan har MINNE.md, gästen till exempel MINNE-anna.md."""
     stam_, andelse = namn.rsplit(".", 1)

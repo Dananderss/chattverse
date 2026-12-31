@@ -30,7 +30,7 @@ export class Bygg {
     this.modal = new Modal(this); this.meny = new Meny(); this.oppna = new Set(); this.avsnitt = {}; this.onskan = {};
     this.ram = new THREE.Box3Helper(new THREE.Box3(), '#ffb300'); this.ram.visible = false; scen.add(this.ram);
     $('manusknapp').onclick = () => this.manus.visa(varld.objekt[this.id]?.dialog);
-    g.addEventListener('dragging-changed', e => { varld.pausad = e.value; if (!e.value) this.slappt(); });
+    g.addEventListener('dragging-changed', e => { varld.pausad = e.value; if (e.value) varld.liv?.fatta(this.id); else this.slappt(); });
     g.addEventListener('objectChange', () => this.ramen());
     varld.vidBygge = id => { if (id === this.id) { this.ramen(); this.falt(varld.objekt[id]); } };
     varld.vidAndring = () => { this.lista(); this.stegen(); if (this.id && !varld.objekt[this.id]) this.markera(null); else this.markera(this.id); };
@@ -178,8 +178,10 @@ export class Bygg {
     const g = this.id && this.varld.grupper.get(this.id);
     this.ram.visible = !!g; if (g) this.ram.box.setFromObject(g);
   }
+  // Objektet som det är just nu. En figur som har gått i väg står inte där världsfilen säger.
+  nu(id = this.id) { const o = this.varld.objekt[id], n = o && this.varld.liv?.nulage(id); return n ? { ...o, ...n } : o; }
   flygTill(id) {
-    const o = this.varld.objekt[id], s = this.spelare, a = Math.min(60, Math.max(...o.storlek) * 1.4 + 4);
+    const o = this.nu(id), s = this.spelare, a = Math.min(60, Math.max(...o.storlek) * 1.4 + 4);
     if (o.pos[1] < -1) return this.flygUnder(o);
     s.stallTill([o.pos[0], o.pos[1] + a * 0.6, o.pos[2] + a], 0); s.lut = -0.45;
   }
@@ -206,7 +208,7 @@ export class Bygg {
   // Ställer det markerade på närmaste yta under (-1) eller över (1). Ytor som är täckta av en annan strax ovanför
   // räknas inte, till exempel gräset under torget.
   pafot(hall = -1) {
-    const o = this.varld.objekt[this.id]; if (!o || o.last) return;
+    const o = this.nu(); if (!o || o.last) return;
     const s = new THREE.Raycaster(new THREE.Vector3(o.pos[0], 400, o.pos[2]), new THREE.Vector3(0, -1, 0)), g = [...this.varld.grupper].filter(([id]) => id !== this.id && this.varld.objekt[id].typ !== 'scen').map(([, g]) => g);
     const alla = s.intersectObjects(g, true).filter(t => t.face && t.face.normal.clone().transformDirection(t.object.matrixWorld).y > 0.5).map(t => avrunda(t.point.y));
     const fria = alla.filter(y => !alla.some(z => z > y && z - y < 0.3)), nu = o.pos[1];
@@ -218,9 +220,10 @@ export class Bygg {
     const o = this.varld.objekt[this.id], g = this.varld.grupper.get(this.id);
     if (!o || !g) return;
     const steg = $('rutnat').checked && o.storlek.some(s => s >= 2) ? 2 : 100;
+    const flyttar = this.grepp.mode === 'translate', vrider = this.grepp.mode === 'rotate';
     this.andra({
-      pos: g.position.toArray().map(x => avrunda(x)),
-      rot: avrunda(THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternion(g.quaternion, 'YXZ').y), 10),
+      pos: flyttar ? g.position.toArray().map(x => avrunda(x)) : o.pos,
+      rot: !vrider ? o.rot : avrunda(THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternion(g.quaternion, 'YXZ').y), 10),
       storlek: o.storlek.map((s, i) => { const k = Math.abs(g.scale.getComponent(i)); return Math.abs(k - 1) < 1e-4 ? s : Math.max(0.05, avrunda(s * k, s < 2 ? 100 : steg)); }),
     });
   }
@@ -257,7 +260,7 @@ export class Bygg {
     this.varld.andra([{ id, efter: o }]); this.markera(id); $('panel').scrollTop = 0;
   }
   kopiera() {
-    const o = this.varld.objekt[this.id]; if (!o) return;
+    const o = this.nu(); if (!o) return;
     const id = this.nyttId(o.modell ?? o.typ), ny = structuredClone(o); delete ny.last;
     ny.pos[0] = avrunda(ny.pos[0] + Math.max(1, Math.min(o.storlek[0], 20)));
     this.varld.andra([{ id, efter: ny }]); this.markera(id);
@@ -362,7 +365,7 @@ export class Bygg {
         ...(gor === 'Sitter' ? [rad('Sitter på', lista('liv.sits', sitsar(this.varld), 'Närmaste bänk eller stol'))] : []),
         ...(gor === GOR[3] ? [rad('Följer', lista('liv.foljer', andraLevande(this.varld, id), 'Välj figur')), el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.liv.koppel, onchange: e => satt('liv.koppel', e.target.checked ? '#7a2f24' : null) }), 'Koppel'), ...(o.liv.koppel ? [farg('liv.koppel', '#7a2f24')] : [])), reglage('Avstånd', 'liv.avstand', 1.5, 6)] : []),
         rad('Ljud', val('liv.ljud', LJUD, 'Tyst')), ...(o.liv?.ljud || o.liv?.knarrar ? [reglage('Volym', 'liv.volym', 5, 10)] : []),
-        ...(o.liv ? [kryss('liv.ointresserad', 'Bryr sig inte om spelaren'), el('p', { className: 'svag', textContent: 'Lever när du lämnar byggläget. Här står den på sin plats.' })] : [])));
+        ...(o.liv ? [kryss('liv.ointresserad', 'Bryr sig inte om spelaren'), el('p', { className: 'svag', textContent: 'Står stilla medan du bygger och fortsätter där den är när du går ut.' })] : [])));
     }
     if (o.typ === 'block') barn.push(avsnitt('Form', true, rad('Form', val('form', FORMER)),
       el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.duk, onchange: e => satt('duk', e.target.checked ? '#f4f1ea' : null) }), 'Duk'), ...(o.duk ? [farg('duk', '#f4f1ea')] : [])),

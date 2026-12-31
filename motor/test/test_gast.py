@@ -110,11 +110,11 @@ class Prov(unittest.TestCase):
 
     def test_bara_dans_sidor_ar_stangda(self):
         for vag in ("/karta.html", "/js/../karta.html", "/js/%2e%2e/karta.html", "/js/..%5ckarta.html", "/js/../server.py",
-                    "/js/../../privat/gast.json", "/lankar", "/lyssna/", "/oversikt/", "/todo/", "/todo.html", "/api/todo", "/croppa/", "/croppa.html", "/api/croppa", "/oversikt/mini/a.jpg", "/chatt/a.jpg",
+                    "/js/../../privat/gast.json", "/lankar", "/lyssna/", "/oversikt/", "/todo/", "/todo.html", "/api/todo", "/anteckningar/", "/anteckningar.html", "/api/anteckningar", "/api/anteckningar/A001.jpg", "/croppa/", "/croppa.html", "/api/croppa", "/oversikt/mini/a.jpg", "/chatt/a.jpg",
                     "/api/karta", "/api/karta/bild", "/api/gast", "/api/bilder/mini/00000002-PHOTO-2024-01-01-12-00-00.jpg", "/api/bilder/mini/_chat.txt", "/bild/2", "/uppslag/", "/uppslag/finns-inte", "/api/skapat",
                     "/media/bilder/a.png", "//api/karta", "/js/../api/karta"):
             self.assertIn(self.gast(vag)[0], (403, 404), vag)
-        for vag in ("/api/textur", "/api/dialog", "/api/karta", "/api/gast", "/api/uppslag", "/api/skapa", "/api/skapat", "/api/bildspel", "/api/todo", "/api/oppna", "/api/croppa"):
+        for vag in ("/api/textur", "/api/dialog", "/api/karta", "/api/gast", "/api/uppslag", "/api/skapa", "/api/skapat", "/api/bildspel", "/api/todo", "/api/oppna", "/api/anteckningar", "/api/croppa"):
             self.assertEqual(self.gast(vag, {})[0], 403, vag)
         self.assertEqual(self.gast("/media/chatt/_chat.txt")[0], 403)
         self.assertEqual(self.gast("/")[0], 200)

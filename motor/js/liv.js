@@ -186,10 +186,13 @@ class Rost {
 export class Liv {
   constructor({ scen, varld, spelare, dialog, bygg }) { Object.assign(this, { scen, varld, spelare, dialog, bygg, alla: new Map(), marken: new Marken(varld), rost: new Rost(), nr: -1 }); }
 
-  hem(s) {   // tillbaka till platsen i världsfilen
-    const { g, o } = s; if (this.varld.grupper.get(s.id) !== g) return;
-    this.resSig(s); this.slappKoppel(s); g.position.fromArray(o.pos); g.rotation.set(0, grad(o.rot || 0), 0); sving(g, 0); vridHuvud(g, 0); this.hindret(s, true); g.updateMatrixWorld(true);
+  // Var figuren står just nu. Den kan ha gått långt från platsen i världsfilen.
+  nulage(id) {
+    const s = this.alla.get(id); if (!s || this.varld.grupper.get(id) !== s.g) return null; const p = s.g.position, r = x => Math.round(x * 100) / 100;
+    return { pos: [r(p.x), s.sits ? s.sits.golv : r(p.y), r(p.z)], rot: Math.round(THREE.MathUtils.radToDeg(runt(s.g.rotation.y)) * 10) / 10 };
   }
+  // Byggaren tar tag i figuren: den reser sig, men står kvar där den är.
+  fatta(id) { const s = this.alla.get(id); if (!s?.sits) return; const y = s.sits.golv; this.resSig(s); s.g.position.y = y; s.vantar = 2; }
   hindret(s, fast) {   // den som går knuffar ingen, den som står är i vägen
     const g = s.g, c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y), alla = this.varld.hinder;
     if (s.hinder?.alla !== alla || s.hinder.antal !== alla.length) s.hinder = { alla, antal: alla.length, egna: alla.filter(h => h.id === s.id) };
@@ -197,13 +200,20 @@ export class Liv {
   }
   samla() {
     if (this.nr === this.varld.byggnr) return; this.nr = this.varld.byggnr;
-    for (const [id, s] of this.alla) if (this.varld.grupper.get(id) !== s.g) { this.rost.stall(s, 0, 0); this.slappKoppel(s); this.alla.delete(id); }
+    const byggda = new Map();   // figurer som har byggts om, till exempel för att man har ändrat färgen
+    for (const [id, s] of this.alla) if (this.varld.grupper.get(id) !== s.g) { byggda.set(id, { s, var: s.sits ? [s.g.position.x, s.sits.golv, s.g.position.z] : s.g.position.toArray(), rot: s.g.rotation.y }); this.rost.stall(s, 0, 0); this.slappKoppel(s); this.alla.delete(id); }
     for (const [id, o] of Object.entries(this.varld.objekt)) {
       const s = this.alla.get(id); if (s) { s.vag = null; continue; } if (!o.liv) continue;   // något är ombyggt, så vägen kan vara spärrad
       let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
       this.varld.grupper.get(id).userData.los = true;   // rör sig varje bild och ska inte samlas i en bunt
       this.alla.set(id, { id, o, g: this.varld.grupper.get(id), liv: o.liv, niva: Math.round(o.pos[1] * 10) / 10, vantar: slump(0, 2), vag: null, fas: h % 6, gang: 0, blick: 0, trott: 0, ljudtid: slump(1, 6), miss: 0,
         ton: 118 * (1.8 / Math.max(0.5, o.storlek[1])) ** 0.7 * (0.88 + h % 25 / 100) });
+      const f = byggda.get(id), ny = this.alla.get(id);   // har den inte flyttats för hand står den kvar där den var
+      if (f && (f.s.o.rot || 0) === (o.rot || 0)) ny.g.rotation.y = f.rot;
+      if (f && String(f.s.o.pos) === String(o.pos)) {
+        ny.g.position.fromArray(f.var); ny.y = f.s.sits ? undefined : f.s.y; ny.golv = f.s.golv;
+      }
+      if (f) { ny.g.updateMatrixWorld(true); this.hindret(ny, true); }
     }
   }
 
@@ -228,8 +238,8 @@ export class Liv {
 
   uppdatera(dt, igang) {
     this.samla(); if (!this.alla.size) return;
-    if (this.bygg.pa) { if (!this.hemma) { for (const s of this.alla.values()) { this.hem(s); this.rost.stall(s, 0, 0); } this.alla.clear(); this.nr = -1; this.samla(); this.hemma = true; } return; }
-    if (this.hemma) { this.hemma = false; this.nr = -1; this.samla(); }
+    if (this.bygg.pa) { if (!this.stilla) for (const s of this.alla.values()) { this.rost.stall(s, 0, 0); this.hindret(s, true); } this.stilla = true; return; }   // alla stannar där de är medan man bygger, och fortsätter sedan
+    this.stilla = false;
     const pratar = this.dialog.nu ? new Set(Object.values(this.dialog.nu.d.roller)) : null;
     for (const s of this.alla.values()) {
       const p = this.spelare.pos, g = s.g, dx = p.x - g.position.x, dz = p.z - g.position.z, a = Math.hypot(dx, dz), nara = igang && Math.abs(p.y - g.position.y) < 2.5 ? a : Infinity;
@@ -297,8 +307,8 @@ export class Liv {
     // Ser spelaren: stannar och vänder sig, men tröttnar efter en stund och bryr sig inte förrän man har gått.
     if (nara > 5) s.trott = 0;
     const ser = !liv.ointresserad && nara < 2.6 && s.trott < 7;
-    // En modell utan ben sitter fast i sin bänk eller sitt bord, så den vrider bara huvudet.
-    const sitter = !gar && o.typ === 'modell' && !this.varld.modeller.katalog[o.modell]?.leder?.['ben-v'];
+    // En modell utan ben sitter fast i sin bänk eller sitt bord, och en med flera hinder har ett stånd eller en möbel med sig. De vrider bara huvudet.
+    const k = o.typ === 'modell' && this.varld.modeller.katalog[o.modell], sitter = k && (k.leder?.['ben-v'] ? k.hinder?.length > 1 : !gar);
     if (sitter) { if (ser) blick = THREE.MathUtils.clamp(runt(Math.atan2(dx, dz) - g.rotation.y), -1, 1); else blick = this.titta(s, dt); }
     else if (ser || s.pratar) {
       s.trott += dt; if (ser && !s.pratar) { const mot = Math.atan2(dx, dz); this.vand(s, mot, dt); blick = THREE.MathUtils.clamp(runt(mot - g.rotation.y), -0.7, 0.7); }
