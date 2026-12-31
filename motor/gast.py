@@ -246,6 +246,12 @@ def kontrollera_bygge(andringar):
                 continue
             if not isinstance(v, list) or len(v) != 3 or not all(_tal(x, tak) for x in v):
                 raise ValueError(f"Objektet har fel {k}")
+        if not _tal(o.get("rot", 0), 1e5):
+            raise ValueError("Objektet har fel rot")
+        if o["typ"] in ("vag", "flak"):
+            p = o.get("punkter")
+            if not isinstance(p, list) or not 2 <= len(p) <= 500 or not all(isinstance(q, list) and len(q) == 2 and all(_tal(x, 10) for x in q) for q in p):
+                raise ValueError("Objektet har fel punkter")
 
 
 def ren_figur(f):

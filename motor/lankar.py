@@ -1,4 +1,5 @@
-"""Små sidor för länkar till enskilda saker, så att de går att öppna utan att ladda hela staden. Bara från den egna datorn.
+"""Små sidor för länkar till enskilda saker, så att de går att öppna utan att ladda hela staden. Från den egna datorn.
+Gästen når bara /bild och /uppslag, se FAR_LASA i gast.py.
 
   /lankar            alla uppslag, och ett fält för bildnummer
   /bild/3088         en bild i chatten

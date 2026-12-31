@@ -70,4 +70,4 @@ Rapporten är `E:\ChattArkiv\privat\chatt\_chattverse\kanslighet.html`. Kör int
 - `sortera.py`: läser, analyserar och sammanställer
 - `oversikt_mall.html`: mallen för resultatsidan
 - `kanslighet.py`, `kanslighet_mall.html`: känslighetsrapporten
-- `test/`: påhittade chattar och tester (`python test\test_sortera.py`, `python test\test_kanslighet.py`)
+- `test/`: påhittade chattar och tester (`python test\test_sortera.py`, `python test\test_kanslighet.py`, `python test\test_bildregister.py`)

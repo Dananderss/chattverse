@@ -40,8 +40,10 @@ export class Suggan {
   hjalpen() { const m = this.lage?.vem.hjalp?.modell; for (const s of m ? this.liv.alla.values() : []) if (s.o.modell === m) return s; return null; }
 
   async fraga(gor) {
-    if (this.fragar) return; this.fragar = true;
+    if (this.fragar) { this.sen = gor ?? this.sen; return; }   // ett tryck medan läget hämtas görs strax efter
+    this.fragar = true;
     try { this.ta(await hamta('/api/suggan', gor ? { gor } : undefined)); } catch (e) { if (gor) this.varld.sagTill(e.message); } finally { this.fragar = false; this.vantar = 1.2; }
+    if (this.sen) { const n = this.sen; this.sen = null; this.fraga(n); }
   }
   ta(l) {
     const nu = performance.now() / 1000, fore = this.lage, ny = fore?.nr !== l.nr;

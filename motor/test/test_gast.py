@@ -162,12 +162,16 @@ class Prov(unittest.TestCase):
         """Ett objekt som webbläsaren inte kan läsa eller rita skulle hindra hela världen från att starta hos Dan."""
         fore = self.dan("/api/varld")
         for efter in ("text", {}, {"typ": "block"}, {**BORD, "pos": [1, 2]}, {**BORD, "pos": ["a", 0, 0]}, {**BORD, "storlek": [1, 1e9, 1]},
-                      {**BORD, "storlek": 5}, {**BORD, "typ": 5}, {**BORD, "namn": ["x"]}, {**BORD, "pos": [True, 0, 0]}):
+                      {**BORD, "storlek": 5}, {**BORD, "typ": 5}, {**BORD, "namn": ["x"]}, {**BORD, "pos": [True, 0, 0]}, {**BORD, "rot": "x"},
+                      {**BORD, "typ": "vag"}, {**BORD, "typ": "vag", "punkter": "x"}, {**BORD, "typ": "flak", "punkter": [[0, 0], [1]]}):
             self.assertEqual(self.bygg("ny", None, efter)[0], 400, efter)
         for tal in (b"NaN", b"Infinity", b"1e999"):
             kropp = json.dumps({"andringar": [{"id": "ny", "fore": None, "efter": {**BORD, "volym": "TAL"}}]}).encode().replace(b'"TAL"', tal)
             self.assertIn(self.gast("/api/andra", kropp)[0], (400, 500), tal)
         self.assertEqual(self.dan("/api/varld"), fore)
+
+    def test_en_bojd_vag_gar_bra(self):
+        self.assertEqual(self.bygg("vag-9", None, {**BORD, "typ": "vag", "rot": 90, "punkter": [[-0.5, 0], [0.5, 0.2]]})[0], 200)
 
     def test_bygga_andra_och_angra(self):
         self.assertEqual(self.bygg("block-9", None, BORD), (200, {"konflikter": [], "privata": [{"id": "block-9", "nu": {**BORD, "privat": True}}]}))

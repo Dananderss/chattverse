@@ -130,7 +130,8 @@ Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att
 
 `/lankar` listar alla uppslag och öppnar bilder efter nummer. `/bild/<nummer>`, `/uppslag/<id>` och `/lyssna/` går att länka
 till var för sig, och `/?uppslag=<id>` öppnar uppslaget inne i spelet. Länkarna fungerar bara på den egna datorn, så länge
-motorn eller kartans server är igång (`js/karaktarer.js`, `lankar.py`). Gäster når dem inte.
+motorn eller kartans server är igång (`js/karaktarer.js`, `lankar.py`). Gäster
+når bara bilderna och uppslagen, inte `/lankar`, `/lyssna/` eller `/oversikt/`.
 
 `/todo/` är en lista med saker att göra, med plats för kryss och svar. Punkterna står i `privat/planering/todo.json` och svaren i
 `todo-svar.json` bredvid. Knapparna som öppnar filer på datorn styrs av den fasta listan i `todo.py`. `/?ga=<modell eller namn>`
@@ -152,7 +153,8 @@ Knappen "Encyklopedin" eller U. Uppslag om karaktärer, platser, föremål, hän
 kopplingar till varandra och till objekt i världen, och frågor som du och Claude ställer till varandra. "Leta källor i
 arkivet" söker i chatten och lägger till raderna du väljer. Klicka på en källas tid för att läsa samtalet. Namnen under
 "Kallas även" räknas som samma ord när Mäklaren söker. Uppslagen är textfiler i `../privat/encyklopedi/`, och borttagna
-eller ändrade versioner ligger i mappen `aldre`. Gästen ser dem inte. `uppslag.py` beskriver formatet.
+eller ändrade versioner ligger i mappen `aldre`. Gästen kan läsa alla uppslag, även anteckningarna,
+men inte ändra dem. `uppslag.py` beskriver formatet.
 
 ## Objekt från Blender
 
