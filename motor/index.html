@@ -2,11 +2,12 @@
 <html lang="sv" spellcheck="false">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chattverse</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="stil.css">
 <link rel="stylesheet" href="js/byggpanel.css">
+<link rel="stylesheet" href="js/pek.css">
 <link rel="stylesheet" href="js/vikkarta.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -25,7 +26,15 @@
     <h1>Chattverse</h1>
     <button id="ga">Gå in</button>
     <p id="gastnot" class="svag" hidden></p>
-    <table>
+    <table id="pekhjalp">
+      <tr><td>Vänster tumme</td><td>gå, och dra längre för att springa</td></tr>
+      <tr><td>Höger tumme</td><td>titta runt</td></tr>
+      <tr><td>Kort tryck</td><td>använd det du siktar på</td></tr>
+      <tr><td>Knapparna till höger</td><td>visar vad du kan göra just här</td></tr>
+      <tr><td>Meny</td><td>Mäklaren, chatten och din figur</td></tr>
+      <tr><td>Inget ljud?</td><td>stäng av ljudlöst läge</td></tr>
+    </table>
+    <table id="tangenthjalp">
       <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>gå</td></tr>
       <tr><td>Mus</td><td>titta runt</td></tr>
       <tr><td><kbd>Shift</kbd></td><td>spring</td></tr>

@@ -7,6 +7,18 @@ Stäng det svarta fönstret för att stänga av. Det enda som behövs är Python
 
 WASD och mus. Shift springer, mellanslag hoppar, E lyssnar på en dialog, Q pausar den, N fäller upp kartan, Tab växlar till byggläget.
 
+## Pekskärm
+
+På surfplatta och telefon slås pekstyrningen på av sig själv (`js/pek.js`, `js/pek.css`). Vänster tumme går, och springer
+om man drar förbi ringen. Resten av skärmen vrider blicken, och ett kort tryck använder det man siktar på. Tipsen som
+annars står som "E: lyssna" blir knappar, så ett nytt tips på formen "E: gör något, T: gör något annat" fungerar direkt.
+En egen knapp i övre högra hörnet: `verse.pek.knapp('Karta', () => ...)`. Det går inte att bygga med fingrarna.
+
+- `js/pekljud.js` väcker ljudet, som Safari bara släpper fram i en tryckning.
+- `js/detalj.js` sänker skärpa, skuggor och antalet lampor om bilden går långsammare än 27 bilder per sekund. Det går också
+  att välja under Meny. Datorn påverkas inte.
+- Kräver iOS 16.4 eller senare. En mus växlar tillbaka till vanlig styrning, utom i webbläsare som saknar muslås.
+
 ## Byggläge
 
 Tangenterna följer Blender där det går. Z är uppåt. X betyder ner och S betyder bakåt, så Delete tar bort

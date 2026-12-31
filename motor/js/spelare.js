@@ -35,9 +35,9 @@ export class Spelare {
     if (this.fryst) dt = 0;   // medan man ändrar sin figur
     const t = this.tangent, ner = c => t.has(c) ? 1 : 0;
     const fram = ner('KeyW') + ner('ArrowUp') - ner('KeyS') - ner('ArrowDown'), sida = ner('KeyD') + ner('ArrowRight') - ner('KeyA') - ner('ArrowLeft');
-    const snabb = t.has('ShiftLeft') || t.has('ShiftRight');
+    const spak = this.sparr ? null : this.spak, snabb = t.has('ShiftLeft') || t.has('ShiftRight') || !!spak?.snabb;   // spaken är styrspaken i pek.js
     const r = new THREE.Vector3(sida, 0, -fram);
-    if (r.lengthSq()) r.normalize();
+    if (r.lengthSq()) r.normalize(); else if (spak) r.set(spak.x, 0, spak.y);
     const g = this.varld.data.granser;
     if (this.flyger) {
       r.applyEuler(new THREE.Euler(this.lut, this.vrid, 0, 'YXZ')).multiplyScalar(snabb ? 60 : 18);
