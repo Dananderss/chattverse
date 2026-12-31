@@ -33,6 +33,9 @@ och F ändrar storlek.
 - "Gäst" i byggläget slår på en hemlig länk för en vän på samma nätverk. Den är av när motorn startar. Gästen kan
   prata med Mäklaren och läsa arkivet, och bygga om du kryssar i det. Loggen och ditt minne syns inte för gästen.
   `gast.py` räknar upp vad gästen når, allt annat nekas.
+- Första gången får gästen frågan "Vill du kunna bygga?". Ett tydligt ja slår på bygget. Andra svar visas bara för dig.
+  Under Gäst ser du svaret och vad gästen har byggt, och kan ångra en sak i taget eller allt. Har du ändrat en sak
+  efter gästen får den vara kvar.
 - "Hitta objekt" är delat i kategorier. Kategorin väljs automatiskt men går att byta på varje objekt.
 - Mark och gator är låsta, så att man inte råkar ta tag i dem. Hitta dem i listan.
 - "Rita texturer" öppnar ett enkelt ritprogram. En sparad textur sätts på det markerade objektet.
@@ -70,19 +73,33 @@ Humören är lugn, glad, skratt, arg, ropar, ledsen, stel och viskar. De styr r�
 Medhjälparen i byggläget, knappen "Mäklaren" eller M. Gemma körs lokalt i Ollama och startas av `starta.bat`.
 Motorn fungerar även utan: `python server.py --utan-gemma`. En annan modell väljs med miljövariabeln `VERSE_MODELL`.
 
-- Fråga om chatten. Mäklaren söker fram fem avsnitt och visar vilka som svaret bygger på.
+- Fråga om chatten. Mäklaren söker fram upp till åtta avsnitt, efter både ord och innebörd, och visar ett avsnitt bara
+  när raden den hänvisar till verkligen står där. Sökning efter innebörd behöver `ollama pull bge-m3`.
+- Varje kort visar hur det går hos Claude: väntar, pågår, byggt eller blir inte av. Claude ändrar det med
+  `python medhjalpare.py besked F001 pagar "Kommentar"`, och `python medhjalpare.py lista` visar det som återstår.
+- `../privat/medhjalpare/ATERKOPPLING.md` är Claudes omdömen, som Mäklaren läser före varje nytt förslag. Ett förslag
+  som inte bygger på något i chatten sparas inte.
+- `python prova_maklaren.py` mäter svaren mot frågorna i `../privat/medhjalpare/prov/prov.json` och sparar resultatet där.
 - "Föreslå något" ger ett förslag som du godkänner, ratar, sparar till senare eller kommenterar.
 - "Ta en bild" (P) tar en bild som du kan rita på och skicka till Mäklaren eller till Claude.
 - Dra Mäklaren dit den ska stå. Den landar på ytan under pekaren.
 - Säg vad du vill ändra, så sparas önskemålet i loggen med det objekt som det gäller.
 - "Till Claude" sparar texten i loggen. Inget skickas automatiskt.
 
-- Mäklaren minns vad du gillar, ratar och berättar, och hur du vill att den ska vara. Svaren på förslagen
+- Mäklaren minns vad du gillar, ratar och berättar, och hur du vill att den ska vara. Kommentarer på förslagen
   hamnar där av sig själva. "Kom ihåg att ..." sparar orden precis som de är. Fliken "Minne" visar allt och går
   att ändra, liksom filen `MINNE.md`. Blir minnet längre än ungefär 5000 tecken läses inte de äldsta raderna.
 - Tidigare samtal sparas i `samtal.jsonl`, och de tio senaste visas när du kommer tillbaka.
 
 Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att ändra i, och `bilder`.
+
+## Encyklopedin
+
+Knappen "Encyklopedin" eller U. Uppslag om karaktärer, platser, föremål, händelser och uttryck, med källor ur chatten,
+kopplingar till varandra och till objekt i världen, och frågor som du och Claude ställer till varandra. "Leta källor i
+arkivet" söker i chatten och lägger till raderna du väljer. Klicka på en källas tid för att läsa samtalet. Namnen under
+"Kallas även" räknas som samma ord när Mäklaren söker. Uppslagen är textfiler i `../privat/encyklopedi/`, och borttagna
+eller ändrade versioner ligger i mappen `aldre`. Gästen ser dem inte. `uppslag.py` beskriver formatet.
 
 ## Objekt från Blender
 

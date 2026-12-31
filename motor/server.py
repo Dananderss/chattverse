@@ -23,12 +23,15 @@ from urllib.parse import unquote, urlsplit
 import comfy
 import gast
 import medhjalpare
+import privatvarld
+import uppslag
 
 HAR = Path(__file__).resolve().parent
 PRIVAT = HAR.parent / "privat"
 EXEMPEL = PRIVAT / "exempel" / "exempel.json"
 DIALOGER = PRIVAT / "dialoger"
-VARLD = HAR / "varld.json"
+VARLDEN = privatvarld.oppna()
+GASTBYGGE = PRIVAT / "gastbygge.jsonl"   # vad gästen har byggt
 TEXTURER = HAR / "texturer"
 KOPIOR = HAR / "sakerhetskopior"
 SPELARE = PRIVAT / "spelare.json"   # hur spelarnas figurer ser ut
@@ -60,48 +63,13 @@ def ersatt(fil, data):
             time.sleep(0.1)
 
 
-def skriv_varld(varld):
-    rad = lambda x: json.dumps(x, ensure_ascii=False)
-    huvud = "".join(f"  {rad(k)}: {rad(v)},\n" for k, v in varld.items() if k != "objekt")
-    objekt = ",\n".join(f"    {rad(k)}: {rad(v)}" for k, v in varld["objekt"].items())
-    ersatt(VARLD, f'{{\n{huvud}  "objekt": {{\n{objekt}\n  }}\n}}\n'.encode("utf-8"))
-
-
-def andra(andringar):
-    """Ändrar bara de objekt som skickas med. Har ett objekt hunnit ändras av någon annan
-    sedan webbläsaren läste det lämnas det orört och räknas som en konflikt."""
-    konflikter = []
-    with LAS:
-        varld = las_json(VARLD)
-        objekt = varld["objekt"]
-        for a in andringar:
-            nu = objekt.get(a["id"])
-            if nu == a["efter"]:
-                continue
-            if nu != a["fore"]:
-                konflikter.append({"id": a["id"], "nu": nu})
-            elif a["efter"] is None:
-                del objekt[a["id"]]
-            else:
-                objekt[a["id"]] = a["efter"]
-        skriv_varld(varld)
-    return {"konflikter": konflikter}
-
-
-def versioner(id_):
-    """Hur objektet såg ut vid tidigare starter av motorn, nyast först. Lika versioner visas en gång."""
-    ut, sedda = [], set()
-    for fil in sorted(KOPIOR.glob("varld-*.json"), reverse=True)[:60]:
-        try:
-            objekt = las_json(fil)["objekt"].get(id_)
-        except (ValueError, KeyError):
-            continue
-        nyckel = json.dumps(objekt, sort_keys=True)
-        if objekt and nyckel not in sedda:
-            sedda.add(nyckel)
-            t = time.strptime(fil.stem[6:], "%Y%m%d-%H%M%S")
-            ut.append({"tid": time.strftime("%Y-%m-%d %H.%M", t), "objekt": objekt})
-    return ut
+def andra(andringar, gasten=None):
+    """Bygger gästen antecknas det, så att Dan kan ångra just det."""
+    svar = VARLDEN.andra(andringar)
+    if gasten:
+        nej = {k["id"] for k in svar["konflikter"]}
+        gast.anteckna(GASTBYGGE, gasten, [a for a in andringar if a["id"] not in nej])
+    return svar
 
 
 def kontrollera_namn(namn):
@@ -224,9 +192,9 @@ class Svar(BaseHTTPRequestHandler):
             return
         try:
             if vag == "/api/varld":
-                self.skicka(200, las_json(VARLD))
+                self.skicka(200, VARLDEN.las())
             elif vag == "/api/rev":
-                self.skicka(200, {"gast": gast.server is not None, "varld": str(VARLD.stat().st_mtime_ns), "dialoger": str(
+                self.skicka(200, {"gast": gast.server is not None, "varld": VARLDEN.rev(), "dialoger": str(
                     [(f.name, f.stat().st_mtime_ns) for f in sorted(DIALOGER.glob("*.txt"))]), "texturer": {
                     f.stem: str(f.stat().st_mtime_ns) for f in sorted(TEXTURER.glob("*.png"))}})
             elif vag == "/api/exempel":
@@ -235,15 +203,18 @@ class Svar(BaseHTTPRequestHandler):
                     k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
                     for k, v in e["media"].items()}})
             elif vag == "/api/jag":
-                self.skicka(200, {"namn": self.vem, "gast": self.gast, "bygg": not self.gast or gast.bygg, "figur": las_spelare().get(self.vem, {})})
+                self.skicka(200, {"namn": self.vem, "gast": self.gast, "bygg": not self.gast or gast.bygg, "figur": las_spelare().get(self.vem, {}),
+                                  "fraga": self.gast and "byggsvar" not in GASTBOK.las()})
             elif vag.startswith("/api/versioner/"):
-                self.skicka(200, versioner(vag[15:]))
+                self.skicka(200, VARLDEN.versioner(vag[15:]))
             elif vag == "/api/medhjalpare":
                 self.skicka(200, {"status": medhjalpare.status, "poster": [
-                    p for p in medhjalpare.las_poster() if not self.gast or p["fran"] == self.vem],
+                    p for p in medhjalpare.med_lage(medhjalpare.las_poster()) if not self.gast or p["fran"] == self.vem],
                     "minne": medhjalpare.las_minne(self.vem), "samtal": medhjalpare.las_samtal(vem=self.vem)})
             elif vag.startswith("/api/avsnitt/"):
                 self.skicka(200, medhjalpare.avsnitt(int(vag[13:])))
+            elif vag == "/api/uppslag":
+                self.skicka(200, uppslag.alla())
             elif vag == "/api/gast":
                 self.skicka(200, gastlage())
             elif vag == "/api/skapat":
@@ -287,7 +258,7 @@ class Svar(BaseHTTPRequestHandler):
         try:
             data = json.loads(kropp)
             if self.path == "/api/andra":
-                self.skicka(200, andra(data["andringar"]))
+                self.skicka(200, andra(data["andringar"], self.vem if self.gast else None))
             elif self.path == "/api/textur":
                 self.skicka(200, spara_textur(data["namn"], data["png"]))
             elif self.path == "/api/dialog":
@@ -300,6 +271,11 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.arkiv(str(data.get("text", "")), data.get("typ"), int(data.get("fran", 0))))
             elif self.path == "/api/narvaro":
                 self.skicka(200, gast.narvaro(self.vem, data, las_spelare()))
+            elif self.path == "/api/uppslag":
+                self.skicka(200, uppslag.ta_bort(data["bort"], data.get("rev")) if "bort" in data
+                            else uppslag.spara(data["post"], data.get("rev")))
+            elif self.path == "/api/byggsvar" and self.gast:
+                self.skicka(200, byggsvar(str(data.get("val", "")), str(data.get("text", ""))))
             elif self.path == "/api/gast":
                 self.skicka(200, andra_gast(data))
             elif self.path == "/api/svar":
@@ -378,7 +354,30 @@ def gastlage():
     pa = gast.server is not None
     return {"pa": pa, "bygg": gast.bygg, "namn": d["namn"], "inne": gast.inne(d["namn"]),
             "lank": f"http://{gast.adress}/g/{d['nyckel']}" if pa else None,
-            "samtal": medhjalpare.las_samtal(30, d["namn"])}
+            "samtal": medhjalpare.las_samtal(30, d["namn"]), "byggsvar": d.get("byggsvar"),
+            "byggt": gast.byggt(GASTBYGGE)}
+
+
+def byggsvar(val, text):
+    """Gästens svar på om han vill bygga. Ett tydligt ja slår på bygget, allt annat visas bara för Dan."""
+    if "byggsvar" in GASTBOK.las():
+        raise ValueError("Du har redan svarat. Be Dan fråga igen om du har ändrat dig.")
+    ja = val == "ja" or val == "egen" and gast.tydligt_ja(text)
+    if ja:
+        VARLDEN.kopiera()
+    gast.bygg = ja
+    GASTBOK.andra(bygg=ja, byggsvar={"ja": ja, "text": " ".join(text.split())[:500], "tid": time.strftime("%Y-%m-%d %H:%M")})
+    return {"bygg": ja}
+
+
+def angra_gast(id_):
+    """Tar tillbaka det gästen gjort med ett objekt, eller med alla. Det Dan har ändrat sedan dess får vara kvar."""
+    alla = gast.byggt(GASTBYGGE, hela=True)
+    valda = [b for b in alla if id_ is True or b["id"] == id_]
+    svar = VARLDEN.andra([{"id": b["id"], "fore": b["efter"], "efter": b["fore"]} for b in valda])
+    kvar = {k["id"] for k in svar["konflikter"]}
+    gast.stryk(GASTBYGGE, {b["id"] for b in valda} - kvar)
+    return {"kvar": [b["namn"] for b in valda if b["id"] in kvar]}
 
 
 def andra_gast(data):
@@ -391,12 +390,21 @@ def andra_gast(data):
         GASTBOK.andra(nyckel=gast.secrets.token_urlsafe(24))
     if data.get("pa") is True:
         gast.satt_pa(Server, Gastsvar, int(os.environ.get("VERSE_GASTPORT", PORT + 1)))
+        if GASTBOK.las().get("bygg") and not gast.bygg:   # som det var när länken stängdes
+            VARLDEN.kopiera()
+            gast.bygg = True
     elif data.get("pa") is False:
         gast.stang_av()
     if "bygg" in data and gast.server:
         if data["bygg"] and not gast.bygg:   # så att allt går att ta tillbaka
-            shutil.copy2(VARLD, KOPIOR / f"varld-{time.strftime('%Y%m%d-%H%M%S')}.json")
+            VARLDEN.kopiera()
         gast.bygg = bool(data["bygg"])
+        GASTBOK.andra(bygg=gast.bygg)
+    if data.get("fraga_igen"):
+        GASTBOK.andra(byggsvar=None)
+    if "angra" in data:
+        namn = angra_gast(data["angra"])
+        return {**gastlage(), **namn}
     return gastlage()
 
 
@@ -413,8 +421,8 @@ if __name__ == "__main__":
         print(f"Motorn verkar redan vara igång. Öppna {adress}")
         webbrowser.open(adress)
         sys.exit()
-    KOPIOR.mkdir(exist_ok=True)
-    shutil.copy2(VARLD, KOPIOR / f"varld-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    VARLDEN.stada()
+    VARLDEN.kopiera()
     print(f"Verse-motorn är igång på {adress}\nStäng det här fönstret för att stänga av den.")
     if "--utan-gemma" in sys.argv:
         medhjalpare.status.update(lage="av", text="motorn startades utan Gemma.")

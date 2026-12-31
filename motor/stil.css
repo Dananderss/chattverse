@@ -162,4 +162,27 @@ mark{background:#ffe27a;color:inherit}
 #skapakort .kort{flex:none}
 .upprepad{aspect-ratio:1;max-height:270px;background-size:50% 50%;border-radius:4px}
 .upprepad.hel{background-size:100% 100%}
-.gast :is(#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag],[data-flik=skapa]){display:none}
+.gast :is(#uppslagknapp,#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag],[data-flik=skapa]){display:none}
+#uppslag[open]{display:flex;flex-direction:column;gap:10px;width:min(1060px,94vw);height:88vh;background:#f6f4ef}
+.uppslagsrad{flex:1;min-height:0;display:grid;grid-template-columns:240px 1fr;gap:16px}
+.uppslagslista{display:flex;flex-direction:column;gap:8px;min-height:0}
+.uppslagslista nav{flex:1;overflow:auto}
+.uppslagslista nav button{display:flex;justify-content:space-between;width:100%;border:0;background:none;text-align:left;padding:5px 8px}
+.uppslagslista nav button:hover{background:#ece9e1}
+.uppslagslista nav button.pa{background:#2459c4;color:#fff}
+#uppslag h4{margin:8px 0 3px}
+#uppslag section{overflow:auto;display:flex;flex-direction:column;gap:9px;padding:2px 8px 2px 2px}
+#uppslag section>*{flex:none}
+#uppslag textarea{width:100%}
+#uppslag article p{margin:2px 0}
+#uppslag article.oppen{border-left:4px solid #d98c00}
+#uppslag .val{display:flex;flex-wrap:wrap;gap:5px}
+.uppslagsfalt{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px}
+.kalla{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:start}
+.kalla span{overflow-wrap:anywhere}
+.nyanteckning{display:flex;flex-direction:column;gap:6px}
+#uppslag .rad button{white-space:nowrap;flex:none}
+.laggtill{float:right;padding:1px 7px;margin-left:8px}
+#byggfraga[open]{display:flex;flex-direction:column;gap:10px;width:min(560px,92vw);background:#f6f4ef}
+#byggfraga p{margin:0}
+#byggfraga textarea{width:100%}

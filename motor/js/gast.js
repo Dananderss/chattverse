@@ -46,7 +46,7 @@ export class Andra {
 
 export class Gastruta {
   constructor(varld) {
-    this.varld = varld;
+    this.varld = varld; $('gastfraga').onclick = () => this.andra({ fraga_igen: true }, 'Frågan ställs nästa gång sidan öppnas.');
     $('gastknapp').onclick = () => { $('gast').showModal(); this.hamta(); };
     $('gaststang').onclick = () => $('gast').close();
     $('gastpa').onclick = () => this.andra({ pa: !this.d.pa });
@@ -58,12 +58,28 @@ export class Gastruta {
   status(t) { $('gaststatus').textContent = t; }
   async hamta() { try { this.rita(await hamta('/api/gast')); clearTimeout(this.tid); this.tid = setTimeout(() => { if ($('gast').open) this.hamta(); }, 3000); } catch (e) { this.status(e.message); } }
   async andra(nytt, text = '') { try { this.rita(await hamta('/api/gast', nytt)); this.varld.rev.gast = this.d.pa; this.status(text); } catch (e) { this.status(e.message); this.hamta(); } }
+  async angra(id) { await this.andra({ angra: id }); if (this.d.kvar?.length) this.status(`Du har själv ändrat ${this.d.kvar.join(', ')} efteråt, så det är orört.`); }
   rita(d) {
     this.d = d; $('gastpa').textContent = d.pa ? 'Stäng av gästlänken' : 'Slå på gästlänken'; $('gastpa').classList.toggle('pa', !d.pa);
     $('gastlage').textContent = d.pa ? (d.inne ? `${d.namn} är inne nu.` : `Länken är på. ${d.namn} är inte inne.`) : 'Länken är av. Ingen annan kan nå världen.';
     $('gastdetaljer').hidden = !d.pa; $('gastlank').value = d.lank ?? ''; $('gastbygg').checked = d.bygg;
     if (document.activeElement !== $('gastnamn')) $('gastnamn').value = d.namn;
+    const s = d.byggsvar; $('gastbyggsvar').textContent = s ? `${s.ja ? 'Ville bygga' : 'Vill inte bygga, eller svarade med egna ord'}${s.text ? `: ”${s.text}”` : ''} (${s.tid})` : `${d.namn} får frågan ”Vill du kunna bygga?” första gången. Ett ja slår på bygget.`;
+    $('gastfraga').hidden = !s;
+    $('gastbyggt').replaceChildren(...(d.byggt?.length ? [el('b', { textContent: `Byggt av ${d.namn} (${d.byggt.length})` }), ...d.byggt.toReversed().map(b => el('div', { className: 'rad' }, el('span', { textContent: `${b.tid}: ${b.gjort} ${b.namn}` }), el('button', { textContent: 'Ångra', onclick: () => this.angra(b.id) }))), el('button', { textContent: 'Ångra allt', onclick: () => this.angra(true) })] : []));
     const nyckel = JSON.stringify(d.samtal); if (nyckel === this.nyckel) return; this.nyckel = nyckel;
     $('gastsamtal').replaceChildren(...(d.samtal.length ? d.samtal.toReversed().map(s => el('p', {}, el('small', { textContent: s.tid }), el('br'), el('b', { textContent: s.dan }), el('br'), s.maklaren)) : [el('p', { className: 'svag', textContent: 'Inga frågor än.' })]));
   }
+}
+
+// Frågan som gästen får första gången. Svaret sparas hos Dan.
+export function byggfraga(vidBygg) {
+  const d = $('byggfraga'), text = $('byggtext'), status = $('byggstatus');
+  const svara = async val => {
+    if (val === 'egen' && !text.value.trim()) return text.focus();
+    try { const r = await hamta('/api/byggsvar', { val, text: text.value.trim() }); d.close(); vidBygg(r.bygg, val); }
+    catch (e) { status.textContent = e.message; }
+  };
+  $('byggja').onclick = () => svara('ja'); $('byggnej').onclick = () => svara('nej'); $('byggegen').onclick = () => svara('egen');
+  document.exitPointerLock?.(); d.showModal();
 }

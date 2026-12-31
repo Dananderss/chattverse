@@ -19,7 +19,7 @@ from http.cookies import CookieError, SimpleCookie
 FAR_LASA = re.compile(r"/|/(?:index\.html|stil\.css)|/(?:js|lib|texturer|objekt)/.+|/media/(?!bilder/).+"
                       r"|/api/(?:varld|rev|exempel|jag|medhjalpare|avsnitt/\d+)")
 FAR_SKICKA = {"/api/fraga", "/api/sok", "/api/figur", "/api/narvaro", "/api/minne", "/api/glom",
-              "/api/till-claude", "/api/svar"}
+              "/api/till-claude", "/api/svar", "/api/byggsvar"}
 FAR_BYGGA = re.compile(r"/api/andra|/api/versioner/.+")
 STORST = 200_000   # tecken i en förfrågan från gästen
 
@@ -64,8 +64,50 @@ class Gastbok:
         return d
 
     def andra(self, **nytt):
+        """Ett värde som är None tas bort."""
         d = json.loads(self.fil.read_text(encoding="utf-8")) if self.fil.is_file() else {}
-        self.skriv({**d, **nytt})
+        self.skriv({k: v for k, v in {**d, **nytt}.items() if v is not None})
+
+
+def tydligt_ja(text):
+    """Bara ett svar utan förbehåll räknas som ja. Resten avgör Dan."""
+    t = " ".join(re.findall(r"[a-zåäö]+", text.lower()))
+    return "?" not in text and bool(re.match(r"(?:ja|jaa+|japp|jajamän|jadå|jo|gärna|absolut|självklart|yes|såklart)\b", t)) \
+        and not re.search(r"\b(?:inte|men|kanske|nej|om|först|senare|vet|ej|fast|eller)\b", t)
+
+
+def anteckna(fil, vem, andringar):
+    if not andringar:
+        return
+    with LAS, fil.open("a", encoding="utf-8") as f:
+        for a in andringar:
+            f.write(json.dumps({"vem": vem, "tid": time.strftime("%Y-%m-%d %H:%M"), "id": a["id"], "fore": a["fore"],
+                                "efter": a["efter"]}, ensure_ascii=False) + "\n")
+
+
+def _rader(fil):
+    return [json.loads(r) for r in fil.read_text(encoding="utf-8").splitlines() if r.strip()] if fil.is_file() else []
+
+
+def byggt(fil, hela=False):
+    """Ett objekt per rad, nyast sist: hur det var före gästens första ändring och hur det blev efter den sista."""
+    ut = {}
+    for a in _rader(fil):
+        b = ut.pop(a["id"], None)
+        ut[a["id"]] = {**a, "fore": b["fore"] if b else a["fore"]}
+    ut = [{**b, "namn": (b["efter"] or b["fore"] or {}).get("namn", b["id"]),
+           "gjort": "tog bort" if b["efter"] is None else "ändrade" if b["fore"] else "byggde"}
+          for b in ut.values() if b["fore"] != b["efter"]]
+    return ut if hela else [{k: b[k] for k in ("id", "namn", "gjort", "vem", "tid")} for b in ut]
+
+
+def stryk(fil, id_):
+    """Glömmer ändringarna av objekten som har ångrats."""
+    with LAS:
+        kvar = [r for r in _rader(fil) if r["id"] not in id_]
+        tmp = fil.with_suffix(".tmp")
+        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kvar), encoding="utf-8")
+        os.replace(tmp, fil)
 
 
 def satt_pa(klass, svar, port):
