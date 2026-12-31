@@ -241,6 +241,10 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka_sida(lankar.ett_uppslag(m[1]))
             elif m := re.fullmatch(r"/lyssna/((?:[\wåäö-]+/)?[\wåäö -]+\.(?:wav|ogg|opus|mp3|m4a))?", vag):
                 self.skicka_fil(PRIVAT / "ljud-prov" / (m[1] or "lyssna.html"))
+            elif vag == "/oversikt/":   # sidan har relativa länkar till ../chatt/ och mini/
+                self.skicka_fil(PRIVAT / "bildregister" / "oversikt.html")
+            elif m := re.fullmatch(r"/oversikt/mini/([^/\\:]+\.jpg)", vag):
+                self.skicka_fil(PRIVAT / "bildregister" / "mini" / m[1])
             elif vag == "/api/ljud":
                 self.skicka(200, bilder.ljud())
             elif m := re.fullmatch(r"/ljud/([\wåäö-]+)/([\wåäö -]+\.(?:wav|ogg|opus|mp3|m4a))", vag, re.I):
@@ -255,8 +259,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, {"status": comfy.status, "poster": comfy.lista()[:60]})
             elif m := re.fullmatch(r"/api/skapat/(S\d{3,6})\.png", vag):
                 self.skicka_fil(comfy.MAPP / f"{m[1]}.png")
-            elif vag.startswith(("/media/chatt/", "/media/bilder/")):
-                mapp, namn = vag.split("/", 3)[2:]
+            elif vag.startswith(("/media/chatt/", "/media/bilder/", "/chatt/")):
+                mapp, namn = vag.removeprefix("/media").split("/", 2)[1:]
                 fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER}[mapp] / Path(namn).name
                 # Bara bild, ljud och video. Delade html-filer ska aldrig köras på motorns adress.
                 if MIME.get(fil.suffix.lower(), "").split("/")[0] not in ("image", "audio", "video"):
