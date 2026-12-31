@@ -103,6 +103,12 @@ Motorn fungerar även utan: `python server.py --utan-gemma`. En annan modell vä
 
 Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att ändra i, och `bilder`.
 
+## Länkar
+
+`/lankar` listar alla uppslag och öppnar bilder efter nummer. `/bild/<nummer>`, `/uppslag/<id>` och `/lyssna/` går att länka
+till var för sig, och `/?uppslag=<id>` öppnar uppslaget inne i spelet. Länkarna fungerar bara på den egna datorn, så länge
+motorn eller kartans server är igång (`js/karaktarer.js`, `lankar.py`). Gäster når dem inte.
+
 ## Encyklopedin
 
 Knappen "Encyklopedin" eller U. Uppslag om karaktärer, platser, föremål, händelser och uttryck, med källor ur chatten,

@@ -25,8 +25,8 @@ export function bildnummer(text) {   // "8005 till 8007, 17394 (affisch)"
 }
 
 export class Karaktarer {
-  constructor({ varld, bygg, uppslag, liv, spelare }) {
-    Object.assign(this, { varld, bygg, uppslag, liv, spelare, vald: null, visar: 'alla', bilder: new Map() });
+  constructor({ varld, bygg, uppslag, liv, spelare, arkiv }) {
+    Object.assign(this, { varld, bygg, uppslag, liv, spelare, arkiv, vald: null, visar: 'alla', bilder: new Map() });
     this.sok = el('input', { type: 'search', placeholder: 'Sök figur', ariaLabel: 'Sök figur', oninput: () => this.lista() });
     this.flikar = el('div', { className: 'val' }); this.kort = el('nav', { ariaLabel: 'Figurer' }); this.sida = el('section'); this.status = el('p', { className: 'svag' }); this.status.setAttribute('role', 'status');
     this.ruta = el('dialog', { id: 'karaktarer' }, el('div', { className: 'rad' }, el('b', { textContent: 'Karaktärer' }), this.sok, this.status, el('button', { textContent: 'Ny karaktär', onclick: () => this.ny('Ny karaktär') }), el('button', { textContent: 'Stäng', onclick: () => this.ruta.close() })),
@@ -42,6 +42,12 @@ export class Karaktarer {
     this.lista(); this.rita(); this.kort.querySelector('.pa')?.scrollIntoView({ block: 'nearest' });
   }
   visaObjekt(id) { return this.visa(this.alla().find(f => f.i.includes(id))?.nyckel).then(() => { const f = this.alla().find(f => f.i.includes(id)); if (f && f.nyckel !== this.vald) this.valj(f.nyckel); }); }
+  // Öppnar ett uppslag från en länk, ?uppslag=namnet. Karaktärer visas här och resten i encyklopedin.
+  async oppna(id) {
+    await this.uppslag.hamta(); const p = this.uppslag.alla.find(x => x.id === id);
+    if (!p) return this.varld.sagTill(`Uppslaget ${id} finns inte`, 6000);
+    return p.typ === 'Karaktär' ? this.visa(`u:${id}`) : this.uppslag.visa(id);
+  }
   sag(t) { this.status.textContent = t; }
   valj(nyckel) { this.vald = nyckel; this.lista(); this.rita(); this.sida.scrollTop = 0; }
 
@@ -49,9 +55,10 @@ export class Karaktarer {
   alla() {
     const lever = Object.entries(this.varld.objekt).filter(([id, o]) => levande(o, id)), katalog = this.varld.modeller.katalog, tagna = new Set(), modeller = new Set();
     const ut = this.uppslag.alla.filter(p => p.typ === 'Karaktär').map(p => {
-      const i = lever.filter(([id, o]) => id === p.objekt || (p.modell && o.modell === p.modell) || o.namn === p.namn).map(([id]) => id); i.forEach(id => tagna.add(id)); for (const m of [p.modell, ...i.map(id => this.varld.objekt[id].modell)]) if (m) modeller.add(m);
-      const d = delaUpp(p.text), modell = katalog[p.modell] ? p.modell : this.varld.objekt[i[0]]?.modell, nr = bildnummer(d.bilder.text), saknas = [!d.utseende.text && 'utseende', !d.beteende.text && 'beteende', !d.ljud.text && 'ljud', !nr.length && !d.bilder.text && 'bild'].filter(Boolean);
-      return { nyckel: `u:${p.id}`, p, namn: p.namn, i, modell, d, nr, saknas, fragor: p.anteckningar.filter(a => a.fraga && !a.klar).length };
+      const egna = p.modell.split(',').map(m => m.trim()).filter(Boolean);   // flera om uppslaget handlar om en grupp
+      const i = lever.filter(([id, o]) => id === p.objekt || egna.includes(o.modell) || o.namn === p.namn).map(([id]) => id); i.forEach(id => tagna.add(id)); for (const m of [...egna, ...i.map(id => this.varld.objekt[id].modell)]) if (m) modeller.add(m);
+      const d = delaUpp(p.text), finns = egna.filter(m => katalog[m]), modell = finns[0] ?? this.varld.objekt[i[0]]?.modell, nr = bildnummer(d.bilder.text), saknas = [!d.utseende.text && 'utseende', !d.beteende.text && 'beteende', !d.ljud.text && 'ljud', !nr.length && !d.bilder.text && 'bild'].filter(Boolean);
+      return { nyckel: `u:${p.id}`, p, namn: p.namn, i, modell, grupp: finns.length > 1 ? finns : null, d, nr, saknas, fragor: p.anteckningar.filter(a => a.fraga && !a.klar).length };
     });
     for (const [id, o] of lever) if (!tagna.has(id)) { ut.push({ nyckel: `o:${id}`, namn: o.namn, i: [id], modell: o.modell, nr: [], saknas: [], fragor: 0 }); if (o.modell) modeller.add(o.modell); }
     for (const [m, k] of Object.entries(katalog)) if (k.kategori === 'Figurer' && !modeller.has(m)) ut.push({ nyckel: `m:${m}`, namn: k.namn, i: [], modell: m, nr: [], saknas: [], fragor: 0 });
@@ -85,12 +92,15 @@ export class Karaktarer {
         el('div', {}, el('h3', { textContent: f.namn }), el('p', { className: 'svag', textContent: [this.lage(f), ...(p ? [p.plats.join(', '), p.tema.join(', ')] : [])].filter(Boolean).join(' · ') }), ...(f.saknas.length ? [el('p', { textContent: `Saknar ${f.saknas.join(', ')}.` })] : []), this.knappar(f)),
         el('div', { className: 'forlagor' }, ...f.nr.filter(n => this.bilder.has(n)).map(n => el('a', { href: original(this.bilder.get(n)), target: '_blank', title: `Bild ${n}, öppna i full storlek` }, el('img', { src: mini(this.bilder.get(n)), loading: 'lazy', alt: `Förlaga, bild ${n}` }))))),
       ...(p ? [el('h4', { textContent: 'Kommentarer' }), this.uppslag.nyAnteckning(p, 'Vad ska ändras? Till exempel: längre hår och en mörkare rock.'), ...this.kommentarer(p),
-        el('h4', { textContent: 'Lore' }), ...DELAR.map(stycke)] : [el('p', { className: 'svag', textContent: 'Figuren har inget uppslag än, så det finns ingen lore att läsa.' }), el('div', {}, el('button', { textContent: 'Skapa uppslag', onclick: () => this.ny(f.namn, f.modell) }))]),
+        el('h4', { textContent: 'Lore' }), ...DELAR.map(stycke),
+        // Bara uppslagets egna källor, som någon har valt ut. Här görs ingen egen sökning i chatten.
+        el('h4', { textContent: `Omnämnd i chatten (${p.kallor.length})` }), ...p.kallor.map(k => el('div', { className: 'kalla' }, el('button', { type: 'button', textContent: k.tid || 'Utan tid', disabled: !k.tid, title: 'Läs i arkivet', onclick: () => this.arkiv.visaTid(k.tid) }), el('span', { textContent: k.text }))),
+        ...(p.kallor.length ? [] : [el('p', { className: 'svag', textContent: 'Uppslaget har inga källor än.' })])] : [el('p', { className: 'svag', textContent: 'Figuren har inget uppslag än, så det finns ingen lore att läsa.' }), el('div', {}, el('button', { textContent: 'Skapa uppslag', onclick: () => this.ny(f.namn, f.modell) }))]),
       this.figurdel,
       ...(p ? [el('details', {}, el('summary', { textContent: 'Uppgifter' }), el('div', { className: 'uppslagsfalt' }, rad('Namn', falt('namn')), rad('Kallas även', falt('alias', 'Skilj med komma')), rad('Plats', falt('plats', 'Skilj med komma')), rad('Tema', falt('tema', 'Skilj med komma')), rad('Hör ihop med', falt('kopplat', 'Skilj med komma')),
         rad('Status', el('select', { onchange: e => spara(() => ({ status: e.target.value })) }, ...['Utkast', 'Klart'].map(x => el('option', { textContent: x, selected: p.status === x })))),
-        rad('Modell', el('select', { onchange: e => spara(() => ({ modell: e.target.value })) }, el('option', { value: '', textContent: 'Ingen' }), ...Object.entries(this.varld.modeller.katalog).filter(([m, k]) => /^(figurer|djur|skulpturer)$/i.test(k.kategori) || m === p.modell).map(([m, k]) => el('option', { value: m, textContent: k.namn, selected: m === p.modell }))))),
-        el('div', {}, el('button', { textContent: `Källor i chatten (${p.kallor.length})`, onclick: () => { this.ruta.close(); this.uppslag.visa(p.id); } })))] : []));
+        rad('Modell', el('select', { onchange: e => spara(() => ({ modell: e.target.value })) }, el('option', { value: '', textContent: 'Ingen' }), ...(f.grupp ? [el('option', { value: p.modell, textContent: `${f.grupp.length} modeller`, selected: true })] : []), ...Object.entries(this.varld.modeller.katalog).filter(([m, k]) => /^(figurer|djur|skulpturer)$/i.test(k.kategori) || m === p.modell).map(([m, k]) => el('option', { value: m, textContent: k.namn, selected: m === p.modell }))))),
+        el('div', {}, el('button', { textContent: 'Öppna i encyklopedin', onclick: () => { this.ruta.close(); this.uppslag.visa(p.id); } })))] : []));
     this.ritaFiguren();
   }
   // Det som väntar på något visas direkt. Besvarade frågor och Claudes egna noteringar ligger hopvikta.
@@ -101,6 +111,8 @@ export class Karaktarer {
   knappar(f) {
     const id = f.i[0], ljud = id && this.varld.objekt[id].liv?.ljud, filer = this.liv.rost.mapp({ id, o: this.varld.objekt[id] ?? { modell: f.modell }, liv: { ljud } }), rad = el('div', { className: 'val' });
     if (id) rad.append(el('button', { className: 'pa', textContent: 'Gå dit', onclick: () => { this.ruta.close(); this.hallen(id); } }), el('button', { textContent: 'Öppna i byggläget', onclick: () => { this.ruta.close(); this.uppslag.gaTill(id); } }));
+    if (f.grupp) for (const m of f.grupp.filter(m => !f.i.some(x => this.varld.objekt[x].modell === m))) rad.append(el('button', { textContent: `Ställ ut ${this.varld.modeller.katalog[m].namn}`, onclick: () => this.stallUt({ ...f, modell: m, namn: this.varld.modeller.katalog[m].namn }) }));
+    else if (id) { /* den står redan i världen */ }
     else if (f.modell) rad.append(el('button', { className: 'pa', textContent: 'Ställ ut framför mig', onclick: () => this.stallUt(f) }));
     else rad.append(el('button', { textContent: 'Ställ ut en enkel figur', title: 'En klossfigur som du kan klä om, tills den riktiga är byggd', onclick: () => this.stallUt(f) }));
     if (id && (ljud || filer)) rad.append(el('button', { textContent: 'Lyssna', title: filer ? 'Inspelade läten' : 'Det inbyggda ljudet', onclick: () => this.liv.provlyssna(id) }));

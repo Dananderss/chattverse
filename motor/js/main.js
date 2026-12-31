@@ -53,7 +53,7 @@ maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = (
 
 const liv = new Liv({ scen, varld, spelare, dialog, bygg }); varld.liv = liv;
 const hissar = new Hissar(varld, spelare); hissar.vidStang = maklare.vidStang;
-const poster = bygg.poster = new Poster({ scen, varld, bygg, duk }), karaktarer = bygg.karaktarer = new Karaktarer({ varld, bygg, uppslag, liv, spelare });
+const poster = bygg.poster = new Poster({ scen, varld, bygg, duk }), karaktarer = bygg.karaktarer = new Karaktarer({ varld, bygg, uppslag, liv, spelare, arkiv });
 poster.vidBygg = karaktarer.vidBygg = () => { if (!spelare.flyger) byggLage(true); };
 karaktarer.vidGa = () => { if (spelare.flyger || !igang) byggLage(false); }; karaktarer.vidStang = maklare.vidStang;
 $('posterknapp').onclick = () => poster.visa(); $('karaktarsknapp').onclick = () => karaktarer.visa(); $('karaktarsrad').hidden = !!jag.gast;
@@ -95,4 +95,6 @@ function steg(dt) {
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
 uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); bygg.markera(id); bygg.flygTill(id); } };
 window.verse = { jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
-if (new URLSearchParams(location.search).has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar
+const fraga = new URLSearchParams(location.search);
+if (fraga.get('uppslag') && !jag.gast) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
+if (fraga.has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar

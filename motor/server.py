@@ -24,6 +24,7 @@ import bilder
 import comfy
 import gast
 import karta
+import lankar
 import medhjalpare
 import privatvarld
 import uppslag
@@ -162,6 +163,16 @@ class Svar(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(kropp)
 
+    def skicka_sida(self, html):
+        if html is None:
+            return self.skicka(404, {"fel": "Finns inte"})
+        kropp = html.encode("utf-8")
+        self.send_response(200)
+        for namn, varde in {"Content-Type": MIME[".html"], "Content-Length": len(kropp), "Cache-Control": "no-store"}.items():
+            self.send_header(namn, str(varde))
+        self.end_headers()
+        self.wfile.write(kropp)
+
     def skicka_fil(self, fil):
         if not fil.is_file():
             return self.skicka(404, {"fel": "Filen finns inte"})
@@ -221,6 +232,15 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, bilder.alla())
             elif vag.startswith("/api/bilder/mini/"):
                 self.skicka_fil(bilder.mini(vag[17:]))
+            elif m := re.fullmatch(r"/bild/0*(\d{1,8})", vag):   # en kort länk till en bild i chatten
+                fil = lankar.bild(int(m[1]))
+                self.skicka_fil(PRIVAT / "chatt" / fil) if fil else self.skicka(404, {"fel": "Bilden finns inte"})
+            elif vag == "/lankar":
+                self.skicka_sida(lankar.lista())
+            elif m := re.fullmatch(r"/uppslag/([\wåäö-]+)", vag):
+                self.skicka_sida(lankar.ett_uppslag(m[1]))
+            elif m := re.fullmatch(r"/lyssna/((?:[\wåäö-]+/)?[\wåäö -]+\.(?:wav|ogg|opus|mp3|m4a))?", vag):
+                self.skicka_fil(PRIVAT / "ljud-prov" / (m[1] or "lyssna.html"))
             elif vag == "/api/ljud":
                 self.skicka(200, bilder.ljud())
             elif m := re.fullmatch(r"/ljud/([\wåäö-]+)/([\wåäö -]+\.(?:wav|ogg|opus|mp3|m4a))", vag, re.I):
