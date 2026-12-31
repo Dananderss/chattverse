@@ -1,5 +1,7 @@
 // Världen: bygger om varld.json till 3D-objekt och skickar ändringar till servern.
 import * as THREE from 'three';
+import { tolka } from './replik.js';
+import { vinkel } from './vrede.js';
 
 export const TYPER = {
   hus:   { namn: 'Hus', storlek: [12, 5, 10], farg: '#b8b8b8', skylt: true },
@@ -37,15 +39,19 @@ export class Varld {
     this.objekt = {}; this.grupper = new Map(); this.hinder = [];
     this.texturer = new Map(); this.material = new Map();
     this.historik = []; this.ko = []; this.skickar = false;
-    this.media = {}; this.dialoger = {}; this.vidAndring = () => {};
+    this.media = {}; this.dialoger = {}; this.dialogtext = {};
+    this.volym = {};   // vreden som spelaren har vridit på, gäller tills sidan laddas om
+    this.vidAndring = () => {};
   }
 
   async ladda() {
     const [v, rev, ex] = await Promise.all([hamta('/api/varld'), hamta('/api/rev'), hamta('/api/exempel')]);
-    this.data = v; this.rev = rev; this.media = ex.media; this.dialoger = ex.dialoger;
+    this.data = v; this.rev = rev; this.media = ex.media; this.dialogtext = ex.dialoger; this.tolkaDialoger();
     for (const id in v.objekt) this.satt(id, v.objekt[id]);
     setInterval(() => this.kollaFilen(), 2000);
   }
+
+  tolkaDialoger() { this.dialoger = Object.fromEntries(Object.entries(this.dialogtext).map(([k, t]) => [k, tolka(t)])); }
 
   // Någon annan (till exempel Claude) har ändrat filerna: hämta bara det som skiljer.
   async kollaFilen() {
@@ -55,6 +61,9 @@ export class Varld {
       for (const [namn, tid] of Object.entries(rev.texturer))
         if (this.rev.texturer[namn] !== tid) this.laddaOmTextur(namn, tid);
       this.rev.texturer = rev.texturer;
+      if (rev.dialoger !== this.rev.dialoger) {
+        this.dialogtext = (await hamta('/api/exempel')).dialoger; this.rev.dialoger = rev.dialoger; this.tolkaDialoger(); this.vidAndring();
+      }
       if (rev.varld !== this.rev.varld) {
         const ny = (await hamta('/api/varld')).objekt;
         if (this.ko.length || this.skickar || this.pausad) return;
@@ -150,6 +159,7 @@ export class Varld {
       this.hinder = this.hinder.filter(h => h.id !== id);
     }
     if (!o) { delete this.objekt[id]; return; }
+    if (this.objekt[id]?.volym !== o.volym) delete this.volym[id];
     this.objekt[id] = kopia(o);
     const g = new THREE.Group();
     g.userData.id = id;
@@ -157,6 +167,7 @@ export class Varld {
     (BYGG[o.typ] || BYGG.block).call(this, g, o, id);
     if (o.skylt) this.skylt(g, o);
     this.rot.add(g); this.grupper.set(id, g);
+    this.stallVrede(id, this.volym[id] ?? o.volym ?? 7);
     g.updateMatrixWorld(true);
   }
 
@@ -178,6 +189,24 @@ export class Varld {
     }
     return m;
   }
+
+  // Ett runt vrede på en liten stolpe vid skärmens högra sida.
+  vrede(g, o, id) {
+    const x = o.storlek[0] / 2 + 0.7, z = o.storlek[2] / 2 + 0.3, c = document.createElement('canvas'), p = c.getContext('2d');
+    this.lada(g, id, this.mat('#3a3a3a'), [0.9, 1.75, 0.25], [x, 0, z]);
+    c.width = c.height = 256; p.fillStyle = '#26282c'; p.fillRect(0, 0, 256, 256);
+    p.fillStyle = '#fff'; p.font = '26px Arial'; p.textAlign = 'center'; p.textBaseline = 'middle';
+    for (let i = 0; i <= 10; i++) { const v = vinkel(i) * Math.PI / 180; p.fillText(i, 128 + Math.sin(v) * 104, 128 - Math.cos(v) * 104); }
+    p.fillText('Volym', 128, 236);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const yta = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), new THREE.MeshBasicMaterial({ map: t }));
+    yta.position.set(x, 1.28, z + 0.13); yta.userData.egen = true; yta.name = 'vredesyta'; g.add(yta);
+    const v = new THREE.Group(); v.name = 'vrede'; v.position.set(x, 1.28, z + 0.13); g.add(v);
+    const knopp = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.12, 32), this.mat('#d8d4c8')); knopp.rotation.x = Math.PI / 2; knopp.position.z = 0.06;
+    const visare = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.17, 0.02), this.mat('#c0392b')); visare.position.set(0, 0.11, 0.13);
+    v.add(knopp, visare);
+  }
+  stallVrede(id, styrka) { const v = this.grupper.get(id)?.getObjectByName('vrede'); if (v) v.rotation.z = -THREE.MathUtils.degToRad(vinkel(styrka)); }
 
   skylt(g, o) {
     const [b, h, d] = o.storlek, fri = o.typ === 'yta';
@@ -259,8 +288,9 @@ const BYGG = {
     if (sort === 'video') {
       const v = document.createElement('video');
       Object.assign(v, { src: url, loop: true, preload: 'auto', playsInline: true });
-      v.addEventListener('loadeddata', () => visa(new THREE.VideoTexture(v), v.videoWidth, v.videoHeight), { once: true });
+      v.addEventListener('loadeddata', () => { const t = new THREE.VideoTexture(v); t.needsUpdate = true; visa(t, v.videoWidth, v.videoHeight); }, { once: true });
       p.userData.video = v;
+      this.vrede(g, o, id);
     }
   },
   figur(g, o, id) {

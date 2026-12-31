@@ -14,7 +14,8 @@
 <div id="klocka"></div>
 <div id="plats"></div>
 <div id="tips"></div>
-<div id="bubbla" hidden></div>
+<div id="bubbla" hidden><svg id="bubbelram"><path/><path/></svg><span id="bubbeltext"></span></div>
+<div id="volym" hidden></div>
 <div id="replik" hidden></div>
 <div id="toast"></div>
 
@@ -36,7 +37,7 @@
 
 <aside id="panel" hidden>
   <header><b>Byggläge</b><button id="stang" title="Tab">Gå runt</button></header>
-  <p class="svag">Håll höger musknapp för att titta. WASD flyger, E upp, Q ner, Shift snabbt. Klicka för att markera.</p>
+  <p class="svag">Håll ner mushjulet för att titta. WASD flyger, E upp, Q ner, Shift snabbt. Klicka för att markera.</p>
   <div class="rad verktyg">
     <button data-lage="translate" title="1">Flytta</button>
     <button data-lage="rotate" title="2">Vrid</button>
@@ -54,7 +55,7 @@
     <input type="range" id="tid" min="0" max="24" step="0.05">
     <label class="kryss"><input type="checkbox" id="tidstopp"> Stoppa tiden</label>
   </fieldset>
-  <button id="rita">Rita texturer</button>
+  <div class="rad"><button id="manusknapp">Dialoger</button><button id="rita">Rita texturer</button></div>
 </aside>
 
 <dialog id="maleri">
@@ -75,6 +76,17 @@
     </div>
   </div>
   <div id="palett"></div>
+</dialog>
+<dialog id="manus">
+  <div class="rad"><label>Dialog <select id="dialogval"></select></label><button id="dialogny">Ny dialog</button></div>
+  <label>Titel <input id="dialogtitel"></label>
+  <fieldset><legend>Roller</legend><div id="roller"></div><button id="rollny">Lägg till roll</button></fieldset>
+  <div id="repliker"></div>
+  <button id="replikny">Lägg till replik</button>
+  <div id="dialogfraga" hidden role="alert">Du har ändringar som inte är sparade.
+    <button id="dialogsparaoch">Spara</button> <button id="dialogkasta">Kasta ändringarna</button> <button id="dialogbehall">Fortsätt redigera</button></div>
+  <div class="rad"><span id="dialogstatus" role="status"></span>
+    <span><button id="dialogprova">Spela upp</button> <button id="dialogspara" class="pa">Spara</button> <button id="dialogstang">Stäng</button></span></div>
 </dialog>
 <script type="module" src="js/main.js"></script>
 </body>

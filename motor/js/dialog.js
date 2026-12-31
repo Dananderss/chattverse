@@ -1,26 +1,41 @@
-// Spelar upp dialoger ur privat/exempel/exempel.json och sköter ljud och video på skärmarna.
+// Spelar upp dialoger, ritar pratbubblan och sköter ljudet på skärmarna.
 import * as THREE from 'three';
+import { HUMOR, kontur } from './replik.js';
+import { vrede } from './vrede.js';
 
 const $ = id => document.getElementById(id);
+const MITT = new THREE.Vector2();
 
 export class Dialog {
-  constructor(varld, kamera) { Object.assign(this, { varld, kamera, nu: null, nara: null }); }
+  constructor(varld, kamera, duk) {
+    Object.assign(this, { varld, kamera, nu: null, nara: null, sikte: null, tid: 0 });
+    this.stilla = matchMedia('(prefers-reduced-motion: reduce)');
+    this.strale = new THREE.Raycaster(); this.strale.far = 6;
+    this.mat = vrede(7, () => {}); $('volym').append(this.mat);
+    duk.addEventListener('wheel', e => { if (this.sikte) { e.preventDefault(); this.vrid(-Math.sign(e.deltaY) * 0.5); } }, { passive: false });
+    duk.addEventListener('mousedown', e => { this.haller = e.button === 0 && !!this.sikte; });
+    addEventListener('mouseup', () => { this.haller = false; });
+    addEventListener('mousemove', e => { if (this.haller) this.vrid((e.movementX - e.movementY) / 40); });
+  }
 
   tryck() {   // tangenten E
     if (this.nu) return this.visa(this.nu.i + 1);
-    if (!this.nara) return;
-    this.nu = { id: this.nara, d: this.varld.dialoger[this.varld.objekt[this.nara].dialog] };
-    this.visa(0);
+    if (this.nara) this.spela(this.varld.dialoger[this.varld.objekt[this.nara].dialog], this.nara);
   }
+  // scen är platsen man måste vara nära. Utan den spelas dialogen var man än är.
+  spela(d, scen = null, i = 0) { this.avbryt(); this.nu = { d, scen }; this.visa(i); }
+  avbryt() { this.volym?.disconnect(); this.stang(); this.nu = null; }
+
   visa(i) {
     const n = this.nu, r = n.d.repliker[i];
     this.stang();
     if (!r) { this.nu = null; return; }
-    n.i = i; n.kvar = 1.3 + r.text.length * 0.06; n.prat = r.skratt ? n.kvar * 0.7 : r.text.length * 0.055;
-    n.figur = this.varld.grupper.get(n.d.roller[r.vem]);
+    n.i = i; n.r = r; n.kvar = 1.8 + r.text.length * 0.07; n.prat = r.humor === 'skratt' ? n.kvar * 0.7 : 0.25 + r.text.length * 0.055;
+    n.figur = n.d.figur || this.varld.grupper.get(n.d.roller[r.vem]);
     const vem = document.createElement('b'); vem.textContent = r.vem;
     $('replik').replaceChildren(vem, r.text); $('replik').hidden = false;
-    $('bubbla').textContent = r.text;
+    $('bubbeltext').textContent = r.text;
+    const b = $('bubbla'); b.hidden = false; n.matt = [b.offsetWidth, b.offsetHeight]; b.hidden = true;
     this.prata(r);
   }
   stang() {
@@ -28,20 +43,54 @@ export class Dialog {
     const h = this.nu?.figur?.getObjectByName('huvud'); if (h) { h.rotation.x = 0; h.position.y = this.nu.y ?? h.position.y; }
     if (this.nu) this.nu.y = undefined;
   }
-  // Korta påhittade ljud, ett per stavelse. Byts mot riktiga röster senare.
+  // Korta påhittade ljud, ett per stavelse. Humöret styr tonhöjd och styrka.
   prata(r) {
-    const c = this.ljud ??= new AudioContext(), ton = Object.keys(this.nu.d.roller).indexOf(r.vem) ? 150 : 105;
-    this.volym?.disconnect(); this.volym = c.createGain(); this.volym.connect(c.destination); this.volym.gain.value = 0.05;
+    const c = this.ljud ??= new AudioContext(), f = HUMOR[r.humor] || HUMOR.lugn;
+    const ton = (Object.keys(this.nu.d.roller).indexOf(r.vem) > 0 ? 150 : 105) * f.ton;
+    this.volym?.disconnect(); this.volym = c.createGain(); this.volym.connect(c.destination); this.volym.gain.value = 0.05 * f.styrka;
     const antal = Math.min(40, (r.text.match(/[aeiouyåäö]+/gi) || ['a']).length);
     for (let i = 0; i < antal; i++) {
       const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * this.nu.prat / antal;
-      o.type = 'sawtooth'; o.frequency.value = ton * (0.9 + Math.random() * 0.3) * (r.skratt ? 1.5 : 1);
+      o.type = r.humor === 'viskar' ? 'triangle' : 'sawtooth'; o.frequency.value = ton * (0.9 + Math.random() * 0.3);
+      if (r.humor === 'ledsen') o.frequency.linearRampToValueAtTime(ton * 0.75, t + 0.1);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.02); g.gain.linearRampToValueAtTime(0, t + 0.09);
       o.connect(g).connect(this.volym); o.start(t); o.stop(t + 0.1);
     }
   }
 
+  // Bubblan fästs vid huvudets viloläge, så att den står still medan huvudet rör sig.
+  bubbla(n) {
+    const p = n.figur.localToWorld(new THREE.Vector3(0, n.y + 0.62, 0)).project(this.kamera), b = $('bubbla'), [w, h] = n.matt;
+    b.hidden = p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.3;
+    if (b.hidden) return;
+    const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight, kant = 24;
+    const vx = THREE.MathUtils.clamp(x - w / 2, kant, Math.max(kant, innerWidth - w - kant)), vy = THREE.MathUtils.clamp(y - h - 22, kant, Math.max(kant, innerHeight - h - 160));
+    b.style.transform = `translate(${Math.round(vx)}px,${Math.round(vy)}px)`;
+    const [form, pil] = $('bubbelram').children, humor = n.r.humor;
+    form.setAttribute('d', kontur(w, h, humor, this.stilla.matches ? 0 : this.tid, n.prat > 0));
+    form.setAttribute('stroke-dasharray', humor === 'viskar' ? '5 6' : '');
+    const px = THREE.MathUtils.clamp(x - vx, 24, w - 24);
+    pil.setAttribute('d', `M${px - 9} ${h - 2}L${px} ${h + 20}L${px + 9} ${h - 2}`);
+  }
+
+  // ------------------------------------------------------------ volymvredet
+  styrka(id) { return this.varld.volym[id] ?? this.varld.objekt[id].volym ?? 7; }
+  vrid(d) {
+    const id = this.sikte; if (!id) return;
+    this.varld.volym[id] = Math.round(THREE.MathUtils.clamp(this.styrka(id) + d, 0, 10) * 10) / 10;
+    this.varld.stallVrede(id, this.styrka(id)); this.mat.satt(this.styrka(id));
+  }
+  siktaPaVrede(igang) {
+    const vreden = igang && !this.nu ? [...this.varld.grupper.values()].map(g => g.getObjectByName('vredesyta')).filter(Boolean) : [];
+    this.strale.setFromCamera(MITT, this.kamera);
+    const t = this.strale.intersectObjects(vreden, false)[0];
+    if (!this.haller || !igang) this.sikte = t ? t.object.parent.userData.id : null;
+    $('volym').hidden = !this.sikte;
+    if (this.sikte) this.mat.satt(this.styrka(this.sikte));
+  }
+
   uppdatera(dt, pos, igang) {
+    this.tid += dt;
     this.nara = null; let plats = '', yta = Infinity;
     for (const [id, o] of Object.entries(this.varld.objekt)) {
       const dx = pos.x - o.pos[0], dz = pos.z - o.pos[2];
@@ -53,12 +102,13 @@ export class Dialog {
     }
     if (!plats && Math.abs(pos.x) < 30 && Math.abs(pos.z) < 30 && this.varld.objekt.torget) plats = this.varld.objekt.torget.namn;
     $('plats').textContent = plats;
-    $('tips').textContent = !igang ? '' : this.nu ? 'E: nästa replik' : this.nara ? 'E: lyssna' : '';
+    this.siktaPaVrede(igang);
+    $('tips').textContent = !igang ? '' : this.sikte ? 'Vrid med mushjulet, eller håll vänster musknapp och dra' : this.nu ? 'E: nästa replik' : this.nara ? 'E: lyssna' : '';
 
     const n = this.nu;
     if (n) {
-      const s = this.varld.objekt[n.id];
-      if (!s || Math.hypot(pos.x - s.pos[0], pos.z - s.pos[2]) > Math.max(s.storlek[0], s.storlek[2]) + 4) { this.volym?.disconnect(); this.stang(); this.nu = null; }
+      const s = n.scen && this.varld.objekt[n.scen];
+      if (n.scen && (!s || Math.hypot(pos.x - s.pos[0], pos.z - s.pos[2]) > Math.max(s.storlek[0], s.storlek[2]) + 4)) this.avbryt();
       else {
         n.kvar -= dt; n.prat -= dt;
         const h = n.figur?.getObjectByName('huvud');
@@ -66,19 +116,17 @@ export class Dialog {
           n.y ??= h.position.y;
           const gap = n.prat > 0 ? Math.abs(Math.sin(n.prat * 16)) : 0;
           h.position.y = n.y + gap * 0.09; h.rotation.x = -gap * 0.18;
-          const p = h.getWorldPosition(new THREE.Vector3()); p.y += 0.6; p.project(this.kamera);
-          const b = $('bubbla'); b.hidden = p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1;
-          b.style.transform = `translate(${(p.x + 1) / 2 * innerWidth}px,${(1 - p.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
+          this.bubbla(n);
         }
         if (n.kvar <= 0) this.visa(n.i + 1);
       }
     }
-    // Videon spelas bara i närheten och hörs svagare på avstånd.
+    // Ljudet beror på både vredet och avståndet. Videon spelas bara i närheten.
     for (const [id, g] of this.varld.grupper) if (this.varld.objekt[id].typ === 'skarm') g.traverse(x => {
       const v = x.userData.video; if (!v) return;
       const a = g.position.distanceTo(pos);
-      if (igang && a < 60) {
-        v.volume = this.nu ? 0.03 : THREE.MathUtils.clamp(1 - a / 40, 0, 1) ** 2 * 0.7;
+      if (a < 60 && (igang || this.lyssna === id)) {
+        v.volume = THREE.MathUtils.clamp(1 - a / 40, 0, 1) ** 2 * this.styrka(id) / 10 * (this.nu ? 0.06 : 1);
         if (v.paused && !x.userData.startar) { x.userData.startar = true; v.play().catch(() => {}).finally(() => { x.userData.startar = false; }); }
       } else if (!v.paused) v.pause();
     });

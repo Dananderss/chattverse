@@ -4,6 +4,7 @@ import { Himmel } from './himmel.js';
 import { Spelare, skriver } from './spelare.js';
 import { Dialog } from './dialog.js';
 import { Bygg } from './bygg.js';
+import { Manus } from './manus.js';
 import { Rita } from './rita.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
@@ -18,8 +19,9 @@ addEventListener('resize', storlek); storlek();
 
 const varld = new Varld(scen, sagTill);
 try { await varld.ladda(); } catch (e) { sagTill(`Kunde inte läsa världen: ${e.message}`, 1e9); throw e; }
-const himmel = new Himmel(scen, varld), spelare = new Spelare(kamera, duk, varld), dialog = new Dialog(varld, kamera);
+const himmel = new Himmel(scen, varld), spelare = new Spelare(kamera, duk, varld), dialog = new Dialog(varld, kamera, duk);
 const bygg = new Bygg(scen, kamera, duk, varld, spelare, himmel); new Rita(varld, bygg);
+const manus = new Manus(varld, dialog); Object.assign(bygg, { manus, dialog });
 himmel.tid = varld.data.klockan ?? 12;
 spelare.stallTill(varld.data.start.pos, varld.data.start.vrid);
 bygg.vaxla(false);
@@ -28,7 +30,7 @@ let igang = false;
 const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = spelare.aktiv = true; $('start').hidden = true; las(); }
 function byggLage(pa) {
-  igang = true; $('start').hidden = true; spelare.aktiv = true; spelare.flyger = pa; spelare.fart = 0; bygg.vaxla(pa);
+  igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; bygg.vaxla(pa);
   if (pa) document.exitPointerLock?.(); else { spelare.pos.y = Math.min(spelare.pos.y, 60); las(); }
 }
 $('ga').onclick = gaIn;
@@ -44,10 +46,10 @@ addEventListener('keydown', e => {
 let forra = performance.now();
 function steg(dt) {
   spelare.uppdatera(dt); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
-  dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger);
+  dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera();
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
   rit.render(scen, kamera);
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
-window.verse = { THREE, varld, himmel, spelare, dialog, bygg, kamera, rit, steg };   // för felsökning i konsolen
+window.verse = { THREE, varld, himmel, spelare, dialog, bygg, manus, kamera, rit, steg };   // för felsökning i konsolen

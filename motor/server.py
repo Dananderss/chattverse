@@ -3,7 +3,8 @@
 Servern nås bara från den här datorn. Bara Pythons standardbibliotek används.
   varld.json   världen, en rad per objekt. Går att ändra för hand medan motorn är igång.
   texturer/    bilder som ritas i motorn
-  ../privat/exempel/exempel.json   dialoger och media. Finns bara lokalt, aldrig i Git.
+  ../privat/dialoger/*.txt         en textfil per dialog. Finns bara lokalt, aldrig i Git.
+  ../privat/exempel/exempel.json   vilka mediefiler skärmarna kan visa. Också bara lokalt.
 """
 
 import base64
@@ -22,6 +23,7 @@ from urllib.parse import unquote, urlsplit
 HAR = Path(__file__).resolve().parent
 PRIVAT = HAR.parent / "privat"
 EXEMPEL = PRIVAT / "exempel" / "exempel.json"
+DIALOGER = PRIVAT / "dialoger"
 VARLD = HAR / "varld.json"
 TEXTURER = HAR / "texturer"
 KOPIOR = HAR / "sakerhetskopior"
@@ -80,9 +82,34 @@ def andra(andringar):
     return {"konflikter": konflikter}
 
 
-def spara_textur(namn, png):
+def kontrollera_namn(namn):
     if not re.fullmatch(r"[a-zåäö0-9_-]{1,40}", namn):
         raise ValueError("Namnet får bara ha små bokstäver, siffror, - och _")
+
+
+def las_dialoger():
+    return {f.stem: f.read_text(encoding="utf-8-sig") for f in sorted(DIALOGER.glob("*.txt"))}
+
+
+def spara_dialog(namn, text, fore):
+    """fore är texten som webbläsaren utgick från. Har filen ändrats sedan dess sparas inget."""
+    kontrollera_namn(namn)
+    fil = DIALOGER / f"{namn}.txt"
+    with LAS:
+        nu = fil.read_text(encoding="utf-8-sig") if fil.exists() else ""
+        if nu != fore:
+            return {"konflikt": nu}
+        if nu and nu != text:
+            aldre = DIALOGER / "aldre"
+            aldre.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(fil, aldre / f"{namn}-{time.strftime('%Y%m%d-%H%M%S')}.txt")
+        DIALOGER.mkdir(parents=True, exist_ok=True)
+        ersatt(fil, text.encode("utf-8"))
+    return {"ok": True}
+
+
+def spara_textur(namn, png):
+    kontrollera_namn(namn)
     data = base64.b64decode(png, validate=True)
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Inte en PNG-bild")
@@ -96,7 +123,7 @@ def spara_textur(namn, png):
 
 
 def exempel():
-    return las_json(EXEMPEL) if EXEMPEL.is_file() else {"media": {}, "dialoger": {}}
+    return las_json(EXEMPEL) if EXEMPEL.is_file() else {"media": {}}
 
 
 class Svar(BaseHTTPRequestHandler):
@@ -156,11 +183,12 @@ class Svar(BaseHTTPRequestHandler):
             if vag == "/api/varld":
                 self.skicka(200, las_json(VARLD))
             elif vag == "/api/rev":
-                self.skicka(200, {"varld": str(VARLD.stat().st_mtime_ns), "texturer": {
+                self.skicka(200, {"varld": str(VARLD.stat().st_mtime_ns), "dialoger": str(
+                    [(f.name, f.stat().st_mtime_ns) for f in sorted(DIALOGER.glob("*.txt"))]), "texturer": {
                     f.stem: str(f.stat().st_mtime_ns) for f in sorted(TEXTURER.glob("*.png"))}})
             elif vag == "/api/exempel":
                 e = exempel()
-                self.skicka(200, {"dialoger": e["dialoger"], "media": {
+                self.skicka(200, {"dialoger": las_dialoger(), "media": {
                     k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
                     for k, v in e["media"].items()}})
             elif vag.startswith("/media/"):
@@ -190,6 +218,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, andra(data["andringar"]))
             elif self.path == "/api/textur":
                 self.skicka(200, spara_textur(data["namn"], data["png"]))
+            elif self.path == "/api/dialog":
+                self.skicka(200, spara_dialog(data["namn"], data["text"], data["fore"]))
             else:
                 self.skicka(404, {"fel": "Finns inte"})
         except json.JSONDecodeError as fel:

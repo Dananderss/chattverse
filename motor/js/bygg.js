@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TransformControls } from '../lib/TransformControls.js';
 import { TYPER, TYPSNITT } from './varld.js';
+import { vrede } from './vrede.js';
 import { skriver } from './spelare.js';
 
 const $ = id => document.getElementById(id);
@@ -14,6 +15,7 @@ export class Bygg {
     const g = this.grepp = new TransformControls(kamera, duk);
     this.hjalp = g.getHelper(); scen.add(this.hjalp);
     this.ram = new THREE.Box3Helper(new THREE.Box3(), '#ffb300'); this.ram.visible = false; scen.add(this.ram);
+    $('manusknapp').onclick = () => this.manus.visa(varld.objekt[this.id]?.dialog);
     g.addEventListener('dragging-changed', e => { varld.pausad = e.value; if (!e.value) this.slappt(); });
     g.addEventListener('objectChange', () => this.ramen());
     varld.vidAndring = () => { this.lista(); if (this.id && !varld.objekt[this.id]) this.markera(null); else this.markera(this.id); };
@@ -44,7 +46,7 @@ export class Bygg {
   vaxla(pa) {
     this.pa = pa; $('panel').hidden = !pa; document.body.classList.toggle('bygger', pa);
     this.varld.rot.traverse(x => { if (x.name === 'byggmarke') x.visible = pa; });
-    if (pa) this.lista(); else this.markera(null);
+    if (pa) this.lista(); else { this.markera(null); this.dialog.lyssna = null; }
   }
   lage(l) {
     this.grepp.setMode(l); this.grepp.setSpace(l === 'translate' ? 'world' : 'local');
@@ -141,8 +143,16 @@ export class Bygg {
       rad('Vridning', el('input', { type: 'number', step: 5, value: o.rot || 0, onchange: e => this.andra({ rot: Number(e.target.value) || 0 }) })),
       rad('Färg', farg('farg', '#b8b8b8'))];
     if (!['lykta', 'scen', 'skarm'].includes(o.typ)) barn.push(rad('Textur', val('textur', Object.keys(this.varld.rev.texturer), 'Ingen')));
-    if (o.typ === 'skarm') barn.push(rad('Visar', val('media', Object.keys(this.varld.media), 'Inget')));
-    if (o.typ === 'scen') barn.push(rad('Dialog', val('dialog', Object.keys(this.varld.dialoger), 'Ingen')));
+    if (o.typ === 'skarm') {
+      barn.push(rad('Visar', val('media', Object.keys(this.varld.media), 'Inget')));
+      if (this.varld.media[o.media] === 'video') {
+        const id = this.id, d = this.dialog;
+        barn.push(rad('Volym', vrede(o.volym ?? 7, v => { this.varld.volym[id] = v; this.varld.stallVrede(id, v); }, v => { delete this.varld.volym[id]; this.andra({ volym: v }, id); })),
+          el('button', { type: 'button', textContent: d.lyssna === id ? 'Tysta' : 'Provlyssna', onclick: e => { d.lyssna = d.lyssna === id ? null : id; e.target.textContent = d.lyssna ? 'Tysta' : 'Provlyssna'; } }));
+      }
+    }
+    if (o.typ === 'scen') barn.push(rad('Dialog', val('dialog', Object.keys(this.varld.dialoger), 'Ingen')),
+      el('button', { type: 'button', textContent: 'Redigera dialogen', onclick: () => this.manus.visa(o.dialog) }));
     barn.push(kryss('skylt', 'Skylt med namnet'));
     if (o.skylt) barn.push(rad('Typsnitt', val('typsnitt', TYPSNITT)), rad('Textfärg', farg('skyltfarg', '#ffffff')), rad('Skyltfärg', farg('skyltbakgrund', '#26282c')));
     barn.push(kryss('last', 'Låst, går inte att klicka på'),

@@ -14,8 +14,8 @@ export class Spelare {
     addEventListener('keyup', e => this.tangent.delete(e.code));
     addEventListener('blur', () => this.tangent.clear());
     addEventListener('mousemove', e => { if (this.tittar()) this.titta(e.movementX, e.movementY); });
-    duk.addEventListener('mousedown', e => { if (this.flyger && e.button === 2) { this.drar = true; } });
-    addEventListener('mouseup', e => { if (e.button === 2) this.drar = false; });
+    duk.addEventListener('mousedown', e => { if (this.flyger && e.button === 1) { e.preventDefault(); this.drar = true; } });
+    addEventListener('mouseup', e => { if (e.button === 1) this.drar = false; });
     addEventListener('contextmenu', e => { if (e.target === duk) e.preventDefault(); });
   }
   tittar() { return this.flyger ? this.drar : document.pointerLockElement === this.duk; }
