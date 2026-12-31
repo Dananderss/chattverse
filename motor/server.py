@@ -1,0 +1,222 @@
+"""Verse-motorns lokala server. Starta med starta.bat eller: python server.py
+
+Servern nås bara från den här datorn. Bara Pythons standardbibliotek används.
+  varld.json   världen, en rad per objekt. Går att ändra för hand medan motorn är igång.
+  texturer/    bilder som ritas i motorn
+  ../privat/exempel/exempel.json   dialoger och media. Finns bara lokalt, aldrig i Git.
+"""
+
+import base64
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+HAR = Path(__file__).resolve().parent
+PRIVAT = HAR.parent / "privat"
+EXEMPEL = PRIVAT / "exempel" / "exempel.json"
+VARLD = HAR / "varld.json"
+TEXTURER = HAR / "texturer"
+KOPIOR = HAR / "sakerhetskopior"
+PORT = int(os.environ.get("VERSE_PORT", 8765))
+MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
+        ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+        ".webp": "image/webp", ".mp4": "video/mp4", ".opus": "audio/ogg", ".ogg": "audio/ogg",
+        ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".glb": "model/gltf-binary"}
+OPPNA = {"index.html", "stil.css", "js", "lib", "texturer"}
+LAS = threading.Lock()
+
+
+def las_json(fil):
+    return json.loads(fil.read_text(encoding="utf-8-sig"))
+
+
+def ersatt(fil, data):
+    """Skriver hela filen på en gång, så att den aldrig blir halvskriven."""
+    tmp = fil.with_name(fil.name + ".tmp")
+    tmp.write_bytes(data)
+    for forsok in range(10):
+        try:
+            return os.replace(tmp, fil)
+        except PermissionError:  # filen är öppen i ett annat program
+            if forsok == 9:
+                raise
+            time.sleep(0.1)
+
+
+def skriv_varld(varld):
+    rad = lambda x: json.dumps(x, ensure_ascii=False)
+    huvud = "".join(f"  {rad(k)}: {rad(v)},\n" for k, v in varld.items() if k != "objekt")
+    objekt = ",\n".join(f"    {rad(k)}: {rad(v)}" for k, v in varld["objekt"].items())
+    ersatt(VARLD, f'{{\n{huvud}  "objekt": {{\n{objekt}\n  }}\n}}\n'.encode("utf-8"))
+
+
+def andra(andringar):
+    """Ändrar bara de objekt som skickas med. Har ett objekt hunnit ändras av någon annan
+    sedan webbläsaren läste det lämnas det orört och räknas som en konflikt."""
+    konflikter = []
+    with LAS:
+        varld = las_json(VARLD)
+        objekt = varld["objekt"]
+        for a in andringar:
+            nu = objekt.get(a["id"])
+            if nu == a["efter"]:
+                continue
+            if nu != a["fore"]:
+                konflikter.append({"id": a["id"], "nu": nu})
+            elif a["efter"] is None:
+                del objekt[a["id"]]
+            else:
+                objekt[a["id"]] = a["efter"]
+        skriv_varld(varld)
+    return {"konflikter": konflikter}
+
+
+def spara_textur(namn, png):
+    if not re.fullmatch(r"[a-zåäö0-9_-]{1,40}", namn):
+        raise ValueError("Namnet får bara ha små bokstäver, siffror, - och _")
+    data = base64.b64decode(png, validate=True)
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Inte en PNG-bild")
+    fil = TEXTURER / f"{namn}.png"
+    with LAS:
+        if fil.exists():
+            KOPIOR.mkdir(exist_ok=True)
+            shutil.copy2(fil, KOPIOR / f"{namn}-{time.strftime('%Y%m%d-%H%M%S')}.png")
+        ersatt(fil, data)
+    return {"ok": True}
+
+
+def exempel():
+    return las_json(EXEMPEL) if EXEMPEL.is_file() else {"media": {}, "dialoger": {}}
+
+
+class Svar(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def tillaten(self):
+        # Hindrar andra webbsidor i samma webbläsare från att läsa chatten eller ändra världen.
+        egna = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
+        ursprung = self.headers.get("Origin")
+        ok = self.headers.get("Host") in egna and (
+            ursprung is None or ursprung in {f"http://{v}" for v in egna})
+        if not ok:
+            self.skicka(403, {"fel": "Otillåten adress"})
+        return ok
+
+    def skicka(self, kod, data):
+        kropp = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(kod)
+        self.send_header("Content-Type", MIME[".json"])
+        self.send_header("Content-Length", str(len(kropp)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(kropp)
+
+    def skicka_fil(self, fil):
+        if not fil.is_file():
+            return self.skicka(404, {"fel": "Filen finns inte"})
+        storlek = fil.stat().st_size
+        start, slut = 0, storlek - 1
+        m = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        if m and int(m[1]) < storlek:
+            start, slut = int(m[1]), min(int(m[2] or slut), slut)
+        self.send_response(206 if m else 200)
+        self.send_header("Content-Type", MIME.get(fil.suffix.lower(), "application/octet-stream"))
+        self.send_header("Content-Length", str(slut - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if m:
+            self.send_header("Content-Range", f"bytes {start}-{slut}/{storlek}")
+        self.end_headers()
+        with fil.open("rb") as f:
+            f.seek(start)
+            kvar = slut - start + 1
+            while kvar > 0 and (bit := f.read(min(65536, kvar))):
+                self.wfile.write(bit)
+                kvar -= len(bit)
+
+    def do_GET(self):
+        if not self.tillaten():
+            return
+        vag = unquote(urlsplit(self.path).path)
+        try:
+            if vag == "/api/varld":
+                self.skicka(200, las_json(VARLD))
+            elif vag == "/api/rev":
+                self.skicka(200, {"varld": str(VARLD.stat().st_mtime_ns), "texturer": {
+                    f.stem: str(f.stat().st_mtime_ns) for f in sorted(TEXTURER.glob("*.png"))}})
+            elif vag == "/api/exempel":
+                e = exempel()
+                self.skicka(200, {"dialoger": e["dialoger"], "media": {
+                    k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
+                    for k, v in e["media"].items()}})
+            elif vag.startswith("/media/"):
+                rel = exempel()["media"].get(vag[7:])
+                fil = (PRIVAT / rel).resolve() if rel else PRIVAT / "saknas"
+                if not fil.is_relative_to(PRIVAT):
+                    return self.skicka(403, {"fel": "Utanför privat"})
+                self.skicka_fil(fil)
+            else:
+                fil = (HAR / (vag.lstrip("/") or "index.html")).resolve()
+                if not fil.is_relative_to(HAR) or fil.relative_to(HAR).parts[:1] == () \
+                        or fil.relative_to(HAR).parts[0] not in OPPNA:
+                    return self.skicka(404, {"fel": "Finns inte"})
+                self.skicka_fil(fil)
+        except ConnectionError:
+            pass  # webbläsaren bröt, till exempel när en video pausas
+        except json.JSONDecodeError as fel:
+            self.skicka(500, {"fel": f"JSON-fel på rad {fel.lineno}: {fel.msg}"})
+
+    def do_POST(self):
+        if not self.tillaten():
+            return
+        kropp = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        try:
+            data = json.loads(kropp)
+            if self.path == "/api/andra":
+                self.skicka(200, andra(data["andringar"]))
+            elif self.path == "/api/textur":
+                self.skicka(200, spara_textur(data["namn"], data["png"]))
+            else:
+                self.skicka(404, {"fel": "Finns inte"})
+        except json.JSONDecodeError as fel:
+            self.skicka(500, {"fel": f"JSON-fel på rad {fel.lineno}: {fel.msg}"})
+        except (ValueError, KeyError, TypeError) as fel:
+            self.skicka(400, {"fel": str(fel)})
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False  # annars kan två servrar dela port på Windows
+
+
+if __name__ == "__main__":
+    adress = f"http://localhost:{PORT}"
+    try:
+        server = Server(("127.0.0.1", PORT), Svar)
+    except OSError:
+        print(f"Motorn verkar redan vara igång. Öppna {adress}")
+        webbrowser.open(adress)
+        sys.exit()
+    KOPIOR.mkdir(exist_ok=True)
+    shutil.copy2(VARLD, KOPIOR / f"varld-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    print(f"Verse-motorn är igång på {adress}\nStäng det här fönstret för att stänga av den.")
+    if "--tyst" not in sys.argv:
+        webbrowser.open(adress)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass

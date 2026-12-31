@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chattverse</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="stil.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="duk"></canvas>
+<div id="sikte"></div>
+<div id="klocka"></div>
+<div id="plats"></div>
+<div id="tips"></div>
+<div id="bubbla" hidden></div>
+<div id="replik" hidden></div>
+<div id="toast"></div>
+
+<div id="start">
+  <div class="ruta">
+    <h1>Chattverse</h1>
+    <button id="ga">Gå in</button>
+    <table>
+      <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>gå</td></tr>
+      <tr><td>Mus</td><td>titta runt</td></tr>
+      <tr><td><kbd>Shift</kbd></td><td>spring</td></tr>
+      <tr><td><kbd>Mellanslag</kbd></td><td>hoppa</td></tr>
+      <tr><td><kbd>E</kbd></td><td>lyssna på en dialog, nästa replik</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>byggläge på och av</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>släpp musen</td></tr>
+    </table>
+  </div>
+</div>
+
+<aside id="panel" hidden>
+  <header><b>Byggläge</b><button id="stang" title="Tab">Gå runt</button></header>
+  <p class="svag">Håll höger musknapp för att titta. WASD flyger, E upp, Q ner, Shift snabbt. Klicka för att markera.</p>
+  <div class="rad verktyg">
+    <button data-lage="translate" title="1">Flytta</button>
+    <button data-lage="rotate" title="2">Vrid</button>
+    <button data-lage="scale" title="3">Storlek</button>
+  </div>
+  <div class="rad">
+    <label class="kryss"><input type="checkbox" id="rutnat" checked> Fäst i halvmeter</label>
+    <button id="angra" title="Ctrl+Z">Ångra</button>
+  </div>
+  <fieldset><legend>Lägg till</legend><div id="nya"></div></fieldset>
+  <label>Hitta objekt <input id="sok" list="allaobjekt" placeholder="Skriv ett namn"></label>
+  <datalist id="allaobjekt"></datalist>
+  <form id="valt" hidden></form>
+  <fieldset><legend>Klockan</legend>
+    <input type="range" id="tid" min="0" max="24" step="0.05">
+    <label class="kryss"><input type="checkbox" id="tidstopp"> Stoppa tiden</label>
+  </fieldset>
+  <button id="rita">Rita texturer</button>
+</aside>
+
+<dialog id="maleri">
+  <div class="malrad">
+    <div id="malverktyg"></div>
+    <div class="malduk"><canvas id="mal"></canvas></div>
+    <div class="malsida">
+      <canvas id="prov" width="192" height="192" title="Så ser den ut upprepad"></canvas>
+      <label>Tjocklek <input type="range" id="tjocklek" min="1" max="12" value="1"></label>
+      <label>Text <input id="maltext" value="Hej"></label>
+      <label>Typsnitt <select id="malfont"></select></label>
+      <label>Textstorlek <input type="number" id="malstorlek" value="16" min="6" max="96"></label>
+      <label>Öppna <select id="maloppna"></select></label>
+      <label>Ny, i pixlar <select id="malny"><option value="">Välj</option><option>32</option><option>64</option><option>128</option><option>256</option></select></label>
+      <label>Namn <input id="malnamn" value="min-textur" maxlength="40"></label>
+      <div class="rad"><button id="malangra">Ångra</button><button id="malspara">Spara</button></div>
+      <button id="malstang">Stäng</button>
+    </div>
+  </div>
+  <div id="palett"></div>
+</dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

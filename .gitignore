@@ -36,3 +36,7 @@ __pycache__/
 node_modules/
 *.log
 *.tmp
+
+# Motorns lokala filer, och undantag för texturer som ritats i motorn
+/motor/sakerhetskopior/
+!/motor/texturer/*.png
