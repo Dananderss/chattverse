@@ -15,6 +15,7 @@ import { skriver } from './spelare.js';
 import { ledigt, platser } from './plats.js';
 import { SIDOR } from './underjord.js';
 import { stopp } from './hiss.js';
+import { albumen, hamtaAlbum } from './bildspel.js';
 
 const $ = id => document.getElementById(id);
 const avrunda = (x, n = 100) => Math.round(x * n) / n;
@@ -370,7 +371,8 @@ export class Bygg {
     if (bilder.length) barn.push(avsnitt(bilder.length > 1 ? 'Bilder' : 'Bild', true, ...bilder.map(b => rad(b, val(`bilder.${b}`, texturer, 'Ingen')))));
     if (o.typ === 'armatur') barn.push(avsnitt('Ljus', true, rad('Tänd', val('tand', TANDNING)), rad('Ljusfärg', farg('ljusfarg', '#fff1d6')), reglage('Styrka', 'ljusstyrka', 5, 10)));
     if (o.typ === 'skarm') {
-      barn.push(rad('Visar', val('media', Object.keys(this.varld.media), 'Inget')));
+      hamtaAlbum(); const a = albumen(), spel = val('bildspel', Object.keys(a), 'Inget'); for (const x of spel.options) if (a[x.value]) x.textContent = a[x.value].namn;
+      barn.push(rad('Bildspel', spel)); if (!o.bildspel) barn.push(rad('Visar', val('media', Object.keys(this.varld.media), 'Inget')));
       if (this.varld.media[o.media] === 'video') {
         const d = this.dialog;
         barn.push(rad('Volym', vrede(o.volym ?? 7, v => { this.varld.volym[id] = v; this.varld.stallVrede(id, v); }, v => { delete this.varld.volym[id]; this.andra({ volym: v }, id); })),

@@ -8,6 +8,7 @@ import { Modeller } from './modell.js';
 import { BYGG_HISS } from './hiss.js';
 import { BYGG_MARK, TYPER_MARK } from './mark.js';
 import { BYGG_UNDER, SKARS, berorda, halen, skar } from './underjord.js';
+import { bildspel } from './bildspel.js';
 
 export const TYPER = {
   hus:   { namn: 'Hus', storlek: [12, 5, 10], farg: '#b8b8b8', skylt: true },
@@ -380,6 +381,7 @@ const BYGG = {
       const f = (bredd / hojdPx) / ((b * 0.95) / (hojd * 0.93));   // behåll bildens proportioner
       p.scale.set(Math.min(1, f), Math.min(1, 1 / f), 1);
     };
+    if (o.bildspel) return bildspel(g, o, visa);
     if (sort === 'image') new THREE.TextureLoader().load(url, t => visa(t, t.image.width, t.image.height));
     if (sort === 'video') {
       const v = document.createElement('video');
