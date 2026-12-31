@@ -26,12 +26,15 @@ export const sitsar = varld => Object.entries(varld.objekt).filter(([, o]) => ar
 
 // Ben och armar svänger runt sina fästen. v är benens vinkel.
 export function sving(f, v) {
+  const m = f.userData.leder;   // modeller från Blender har egna leder
+  if (m) for (const [namn, w] of [['ben-v', v], ['ben-h', -v], ['arm-v', -v * 0.8], ['arm-h', v * 0.8]]) if (m[namn]) m[namn].rotation.x = w;
   for (const x of f.children) {
     const l = x.userData.led; if (!l) continue;
     const w = v * l.hall, a = l.y - l.langd / 2; x.rotation.x = w; x.position.set(x.position.x, l.y - Math.cos(w) * (l.y - a), -Math.sin(w) * (l.y - a));
   }
 }
 function vridHuvud(f, v, lut = 0) {
+  const l = f.userData.leder?.huvud; if (l) { l.rotation.order = 'YXZ'; l.rotation.set(lut ?? 0, v, 0); }
   const topp = f.getObjectByName('huvud'); if (!topp) return; topp.rotation.y = v; if (lut !== null) topp.rotation.x = lut;
   for (const x of f.children) if (x.userData.huvud) { const z = x.userData.z0 ??= x.position.z; x.rotation.y = v; x.position.x = Math.sin(v) * z; x.position.z = Math.cos(v) * z; }
 }
@@ -244,10 +247,13 @@ export class Liv {
     // Ser spelaren: stannar och vänder sig, men tröttnar efter en stund och bryr sig inte förrän man har gått.
     if (nara > 5) s.trott = 0;
     const ser = !liv.ointresserad && nara < 2.6 && s.trott < 7;
-    if (ser || s.pratar) {
+    // En modell utan ben sitter fast i sin bänk eller sitt bord, så den vrider bara huvudet.
+    const sitter = !gar && o.typ === 'modell' && !this.varld.modeller.katalog[o.modell]?.leder?.['ben-v'];
+    if (sitter) { if (ser) blick = THREE.MathUtils.clamp(runt(Math.atan2(dx, dz) - g.rotation.y), -1, 1); else blick = this.titta(s, dt); }
+    else if (ser || s.pratar) {
       s.trott += dt; if (ser && !s.pratar) { const mot = Math.atan2(dx, dz); this.vand(s, mot, dt); blick = THREE.MathUtils.clamp(runt(mot - g.rotation.y), -0.7, 0.7); }
     } else if (!gar) this.vand(s, grad(o.rot || 0), dt, 2);
-    else if ((s.vantar -= dt) > 0) { if (s.tittaPa) this.vand(s, Math.atan2(s.tittaPa[0] - g.position.x, s.tittaPa[1] - g.position.z), dt, 3); s.titt = (s.titt ?? 0) - dt; if (s.titt < 0) { s.titt = slump(1, 3); s.mot = slump(-0.7, 0.7); } blick = s.mot ?? 0; }
+    else if ((s.vantar -= dt) > 0) { if (s.tittaPa) this.vand(s, Math.atan2(s.tittaPa[0] - g.position.x, s.tittaPa[1] - g.position.z), dt, 3); blick = this.titta(s, dt); }
     else if (!s.vag) this.planera(s);
     else {
       const m = s.vag[0], x = m[0] - g.position.x, z = m[1] - g.position.z, a = Math.hypot(x, z);
@@ -260,7 +266,7 @@ export class Liv {
       }
     }
     if (s.golv !== undefined) s.y = THREE.MathUtils.lerp(s.y ?? o.pos[1], s.golv, Math.min(1, dt * 10));
-    this.ga(s, dt, fart); s.blick += (blick - s.blick) * Math.min(1, dt * 4); vridHuvud(g, s.blick, s.pratar ? null : 0);
+    this.ga(s, dt, fart); s.blick += (blick - s.blick) * Math.min(1, dt * 4); if (s.later > 0) s.later -= dt; s.lut = (s.lut ?? 0) + ((s.later > 0 ? -0.16 : 0) - (s.lut ?? 0)) * Math.min(1, dt * 3); vridHuvud(g, s.blick, s.pratar ? null : s.lut);
     if ((fart > 0) === !!s.star || s.star === undefined) { s.star = fart === 0; } this.hindret(s, s.star);
   }
   // Går i den andras spår, så att den aldrig fastnar, med eller utan koppel.
@@ -286,6 +292,7 @@ export class Liv {
     s.rep.children.forEach((m, i) => { const p = punkt(i), q = punkt(i + 1); m.position.copy(p).lerp(q, 0.5); m.scale.z = p.distanceTo(q) + 0.01; m.lookAt(q); });
   }
   slappKoppel(s) { if (!s.rep) return; s.rep.children[0].geometry.dispose(); s.rep.children[0].material.dispose(); s.rep.removeFromParent(); s.rep = null; }
+  titta(s, dt) { s.titt = (s.titt ?? 0) - dt; if (s.titt < 0) { s.titt = slump(1.5, 5); s.hall = slump(-0.7, 0.7); } return s.hall ?? 0; }
   // Står en annan levande i vägen väntar man lite, och går sedan förbi ändå.
   ivagen(s, x, z, dt) {
     let hinder = false;
@@ -295,7 +302,7 @@ export class Liv {
   ga(s, dt, fart) {
     const g = s.g, h = s.o.storlek[1], v = s.liv.vaggar ? 1 : 0;
     s.gang += ((fart ? 1 : 0) - s.gang) * Math.min(1, dt * 8); const forr = Math.sin(s.fas); if (fart) s.fas += dt * (v ? 3.4 : 4.2) * (0.35 + 0.65 * (s.liv.fart ?? 1)) * (1.8 / h) ** 0.5 * 1.25;
-    const nu = Math.sin(s.fas); s.steg = fart > 0 && forr * nu < 0; const led = g.children.some(x => x.userData.led);
+    const nu = Math.sin(s.fas); s.steg = fart > 0 && forr * nu < 0; const led = !!g.userData.leder?.['ben-v'] || g.children.some(x => x.userData.led);
     sving(g, Math.sin(s.fas) * (v ? 0.4 : 0.5) * s.gang);
     g.rotation.z = Math.cos(s.fas) * (v ? 0.13 : led ? 0 : 0.04) * s.gang; g.position.y = (s.y ?? s.o.pos[1]) + (led && !v ? 0 : Math.abs(Math.cos(s.fas)) * 0.035 * s.gang);
   }

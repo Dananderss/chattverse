@@ -151,7 +151,8 @@ Under **Liv** i panelen väljer man vad en figur gör. Det sparas i fältet `liv
 - Figurer stannar och vänder sig mot den som kommer nära, och tröttnar efter en stund.
 - Ljuden görs i webbläsaren och blir svagare med avståndet. Sjunger, hummar, grymtar, "hmm" och knarr i stegen.
 - Varje spelare ser sin egen version. I byggläget står alla på sin plats. Figurerna går inte i trappor.
-- Modeller i kategorierna Figurer, Karaktärer och Djur kan också ha liv, men deras ben rör sig inte.
+- Modeller i kategorierna Figurer, Karaktärer och Djur kan också ha liv. Har modellen leder i filen rör sig ben, armar och huvud,
+  annars guppar den bara lite. En modell utan ben, till exempel en som sitter på en bänk, vrider bara huvudet.
 
 ## Under jord, våningar och hissar
 
