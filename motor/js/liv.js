@@ -3,7 +3,7 @@
 // figurerna går, så att alla ser dem på samma ställe, se gast.js.
 // Ljuden spelas från privat/ljud/<modell eller läte>/ om det finns filer där. Annars är de påhittade här, som pratljuden.
 import * as THREE from 'three';
-import { gatudel, mittlinje, paYtan } from './mark.js';
+import { mittlinje, paYtan } from './mark.js';
 import { kategori } from './kategori.js';
 
 export const GOR = ['Går längs gator', 'Går i ett område', 'Sitter', 'Följer någon'];
@@ -46,34 +46,45 @@ class Marken {
   constructor(varld) { this.varld = varld; this.nr = -1; }
   fraga() {
     if (this.nr === this.varld.byggnr) return; this.nr = this.varld.byggnr;
-    this.rutor = new Map(); this.hinkar = new Map(); const o = this.varld.objekt;
+    this.rutor = new Map(); this.hinkar = new Map(); this.gatbitar = new Map(); const o = this.varld.objekt;
+    const lagg = (hinkar, x0, x1, z0, z1, d) => { for (let i = Math.floor(x0 / HINK); i <= Math.floor(x1 / HINK); i++) for (let j = Math.floor(z0 / HINK); j <= Math.floor(z1 / HINK); j++) { const k = i * 1000 + j; if (!hinkar.has(k)) hinkar.set(k, []); hinkar.get(k).push(d); } };
     this.gator = Object.entries(o).filter(([id, x]) => x.typ === 'vag' || (x.typ === 'yta' && kategori(x, id) === 'Gator')).map(([, x]) => x);
-    this.vatten = Object.values(o).filter(x => ['yta', 'flak'].includes(x.typ) && VATTEN.test(x.namn));
+    this.vatten = Object.values(o).filter(x => ['yta', 'flak'].includes(x.typ) && VATTEN.test(x.namn)).map(x => ({ o: x, r: Math.hypot(...(x.typ === 'flak' ? [Math.max(...mittlinje(x).map(p => Math.hypot(p[0] - x.pos[0], p[1] - x.pos[2])))] : [x.storlek[0] / 2, x.storlek[2] / 2])) }));
+    // Gatorna bit för bit, så att en ruta bara jämförs med bitarna intill.
+    for (const x of this.gator) {
+      if (x.typ !== 'vag') { const r = Math.hypot(x.storlek[0], x.storlek[2]) / 2; lagg(this.gatbitar, x.pos[0] - r, x.pos[0] + r, x.pos[2] - r, x.pos[2] + r, { o: x }); continue; }
+      const p = mittlinje(x), b = (x.bredd ?? 6) / 2, v = b + (x.trottoar ?? 0);
+      for (let i = 1; i < p.length; i++) { const [[ax, az], [bx, bz]] = [p[i - 1], p[i]]; lagg(this.gatbitar, Math.min(ax, bx) - v, Math.max(ax, bx) + v, Math.min(az, bz) - v, Math.max(az, bz) + v, { ax, az, dx: bx - ax, dz: bz - az, l2: (bx - ax) ** 2 + (bz - az) ** 2 || 1, gata: b > 1.75 ? b * b : -1, v2: v * v }); }
+    }
     for (const h of this.varld.hinder) {
       if (h.del || o[h.id]?.liv) continue;   // luckor, hissar och andra levande flyttar på sig
       const x = h.gx + h.x * h.cos + h.z * h.sin, z = h.gz - h.x * h.sin + h.z * h.cos, a = Math.abs(h.cos), b = Math.abs(h.sin), rx = h.hx * a + h.hz * b + KROPP, rz = h.hx * b + h.hz * a + KROPP;
-      for (let i = Math.floor((x - rx) / HINK); i <= Math.floor((x + rx) / HINK); i++) for (let j = Math.floor((z - rz) / HINK); j <= Math.floor((z + rz) / HINK); j++) { const k = i * 1000 + j; if (!this.hinkar.has(k)) this.hinkar.set(k, []); this.hinkar.get(k).push(h); }
+      lagg(this.hinkar, x - rx, x + rx, z - rz, z + rz, h);
     }
   }
   // Rutan runt punkten: { y, sort } eller null om man inte kan stå där. sort är trottoar, gata eller mark.
   ruta(niva, x, z) {
-    const i = Math.round(x / RUTA), j = Math.round(z / RUTA), nyckel = `${niva}|${i}|${j}`; let r = this.rutor.get(nyckel);
-    if (r === undefined) this.rutor.set(nyckel, r = this.rakna(niva, i * RUTA, j * RUTA)); return r;
+    const i = Math.round(x / RUTA), j = Math.round(z / RUTA), nyckel = (i + 2048) * 4096 + j + 2048; let m = this.rutor.get(niva); if (!m) this.rutor.set(niva, m = new Map()); let r = m.get(nyckel);
+    if (r === undefined) m.set(nyckel, r = this.rakna(niva, i * RUTA, j * RUTA)); return r;
   }
   rakna(niva, x, z) {
     const g = this.varld.data.granser; if (g && (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1)) return null;
-    const alla = (this.hinkar.get(Math.floor(x / HINK) * 1000 + Math.floor(z / HINK)) ?? []).map(h => { const a = x - h.gx, b = z - h.gz; return [h, a * h.cos - b * h.sin - h.x, a * h.sin + b * h.cos - h.z]; });
+    const hink = Math.floor(x / HINK) * 1000 + Math.floor(z / HINK), alla = (this.hinkar.get(hink) ?? []).map(h => { const a = x - h.gx, b = z - h.gz; return [h, a * h.cos - b * h.sin - h.x, a * h.sin + b * h.cos - h.z]; });
     let y = -Infinity;
     for (const [h, a, b] of alla) if (h.y1 > y && h.y1 <= niva + 0.4 && h.y1 >= niva - 0.7 && Math.abs(a) <= h.hx && Math.abs(b) <= h.hz && (!h.inom || h.inom(a, b))) y = h.y1;
     if (y === -Infinity) return null;
     for (const [h, a, b] of alla) if (h.y1 > y + 0.3 && h.y0 < y + 1.8 && (h.inom ? h.inom(a, b) : Math.hypot(Math.max(0, Math.abs(a) - h.hx), Math.max(0, Math.abs(b) - h.hz)) < KROPP)) return null;
-    if (y > -1 && this.vatten.some(o => this.pa(o, x, z))) return null;
+    if (y > -1 && this.vatten.some(({ o, r }) => Math.hypot(x - o.pos[0], z - o.pos[2]) <= r && this.pa(o, x, z))) return null;
     let sort = 'mark';
-    if (Math.abs(niva) < 1.5) for (const o of this.gator) { const s = this.gatan(o, x, z); if (s === 'gata') { sort = s; break; } if (s) sort = s; }
+    if (Math.abs(niva) < 1.5) for (const d of this.gatbitar.get(hink) ?? []) {
+      if (d.o) { const s = this.gatan(d.o, x, z); if (s === 'gata') { sort = s; break; } if (s) sort = s; continue; }
+      const t = Math.max(0, Math.min(1, ((x - d.ax) * d.dx + (z - d.az) * d.dz) / d.l2)), a = (x - d.ax - d.dx * t) ** 2 + (z - d.az - d.dz * t) ** 2;
+      if (a <= d.gata) { sort = 'gata'; break; } if (a <= d.v2) sort = 'trottoar';
+    }
     return { y, sort };
   }
   pa(o, x, z) { if (o.typ === 'flak') return paYtan(o, x, z); const [a, b] = lokalt(o, x, z); return Math.abs(a) <= o.storlek[0] / 2 && Math.abs(b) <= o.storlek[2] / 2; }
-  gatan(o, x, z) { return o.typ === 'vag' ? gatudel(o, x, z) : !this.pa(o, x, z) ? null : /trottoar|gångväg|stig/i.test(o.namn) || Math.min(o.storlek[0], o.storlek[2]) <= 3.5 ? 'trottoar' : 'gata'; }
+  gatan(o, x, z) { return !this.pa(o, x, z) ? null : /trottoar|gångväg|stig/i.test(o.namn) || Math.min(o.storlek[0], o.storlek[2]) <= 3.5 ? 'trottoar' : 'gata'; }
   // En slumpad punkt längs någon gata.
   langsGata() {
     const o = this.gator[Math.floor(Math.random() * this.gator.length)]; if (!o) return null;
@@ -175,8 +186,9 @@ export class Liv {
     this.resSig(s); this.slappKoppel(s); g.position.fromArray(o.pos); g.rotation.set(0, grad(o.rot || 0), 0); sving(g, 0); vridHuvud(g, 0); this.hindret(s, true); g.updateMatrixWorld(true);
   }
   hindret(s, fast) {   // den som går knuffar ingen, den som står är i vägen
-    const g = s.g, c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y);
-    for (const h of this.varld.hinder) if (h.id === s.id) { h.hojd ??= [h.y0 - s.o.pos[1], h.y1 - s.o.pos[1]]; h.gx = g.position.x; h.gz = g.position.z; h.cos = c; h.sin = sn; [h.y0, h.y1] = fast ? h.hojd.map(y => y + g.position.y) : [-1e4, -1e4]; }
+    const g = s.g, c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y), alla = this.varld.hinder;
+    if (s.hinder?.alla !== alla || s.hinder.antal !== alla.length) s.hinder = { alla, antal: alla.length, egna: alla.filter(h => h.id === s.id) };
+    for (const h of s.hinder.egna) { h.hojd ??= [h.y0 - s.o.pos[1], h.y1 - s.o.pos[1]]; h.gx = g.position.x; h.gz = g.position.z; h.cos = c; h.sin = sn; [h.y0, h.y1] = fast ? h.hojd.map(y => y + g.position.y) : [-1e4, -1e4]; }
   }
   samla() {
     if (this.nr === this.varld.byggnr) return; this.nr = this.varld.byggnr;
