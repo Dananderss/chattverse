@@ -75,7 +75,7 @@ export class Varld {
       const rev = await hamta('/api/rev');
       for (const [namn, tid] of Object.entries(rev.texturer))
         if (this.rev.texturer[namn] !== tid) this.laddaOmTextur(namn, tid);
-      this.rev.texturer = rev.texturer; this.rev.gast = rev.gast;
+      this.rev.texturer = rev.texturer; this.rev.gast = rev.gast; this.rev.vader = rev.vader;
       if (rev.dialoger !== this.rev.dialoger) {
         this.dialogtext = (await hamta('/api/exempel')).dialoger; this.rev.dialoger = rev.dialoger; this.tolkaDialoger(); this.vidAndring();
       }

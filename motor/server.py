@@ -28,6 +28,7 @@ import lankar
 import medhjalpare
 import privatvarld
 import uppslag
+import vader
 
 HAR = Path(__file__).resolve().parent
 PRIVAT = HAR.parent / "privat"
@@ -207,7 +208,7 @@ class Svar(BaseHTTPRequestHandler):
             if vag == "/api/varld":
                 self.skicka(200, VARLDEN.las())
             elif vag == "/api/rev":
-                self.skicka(200, {"karta": not self.gast, "gast": gast.server is not None, "varld": VARLDEN.rev(), "dialoger": str(
+                self.skicka(200, {"karta": not self.gast, "gast": gast.server is not None, "vader": vader.las(), "varld": VARLDEN.rev(), "dialoger": str(
                     [(f.name, f.stat().st_mtime_ns) for f in sorted(DIALOGER.glob("*.txt"))]), "texturer": {
                     f.stem: str(f.stat().st_mtime_ns) for f in sorted(TEXTURER.glob("*.png"))}})
             elif vag == "/api/exempel":
@@ -323,6 +324,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, byggsvar(str(data.get("val", "")), str(data.get("text", ""))))
             elif self.path == "/api/karta":
                 self.skicka(200, karta.spara(data["karta"], data["rev"]))
+            elif self.path == "/api/vader":   # bara Dan, se FAR_SKICKA i gast.py
+                self.skicka(200, vader.spara(data["val"]))
             elif self.path == "/api/gast":
                 self.skicka(200, andra_gast(data))
             elif self.path == "/api/svar":

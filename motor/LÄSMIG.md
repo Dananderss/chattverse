@@ -204,6 +204,18 @@ Skärmar med video har ett vrede från 0 till 10. I byggläget ställer du in gr
 `varld.json`. När du går runt siktar du på vredet och drar med vänster musknapp eller
 rullar med mushjulet. Det gäller tills sidan laddas om.
 
+## Väder och stadsljud
+
+Vädret växlar lugnt av sig självt mellan klart, mulet, regn, dimma och blåst, ett nytt ungefär var femte minut. Det är samma
+för alla som är inne. Under "Väder och stadsljud" i byggläget väljer du ett bestämt väder för alla, och volymen eller "Stäng
+av allt" för den egna datorn. Valet av väder sparas i `../privat/vader.json` (`vader.py`).
+
+- `js/vader.js`: hur varje väder ser ut (`VADER`), hur ofta det kommer (`LOTTER`) och hur länge det varar (`PASS`). Det
+  regnar inte under tak. I byggläget är dimman tunnare, så att man ser vad man bygger.
+- `js/stadsljud.js`: vind, regn, vågor, måsar, fartyg och fabrik, framräknade med Web Audio utan ljudfiler. Vågorna hörs
+  från ytor som heter något på Havet eller Hamnen, och fabriken från modellen `fabrik`. Ljuden dämpas inomhus, tystnar
+  under jord och sänks när någon pratar.
+
 ## Snabbhet
 
 Allt som står still ritas i några få buntar i stället för del för del (`js/samla.js`). Detaljerade modeller får enklare
