@@ -15,11 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
 import bygg_objekt as bo  # noqa: E402
 from bygg_objekt import farg, lada, mat, nat, ringar, rund, svep  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Vector, noise  # noqa: E402
 from skulpturer import kula, lem, smalt  # noqa: E402
 
 VAGG, BOTTEN = 0.28, 2.65   # väggarnas tjocklek och bottenvåningens höjd
-snickeri = lambda: mat("Snickeri", "#ece6d6", 0.6)
+snickeri = lambda: mat("Snickeri", "#bdb8aa", 0.8)
 puts_in = lambda: mat("Insida", "#e9e1cf", 0.95)
 golv = lambda: mat("Golvtra", "#8a6646", 0.7)
 sockel_ = lambda: mat("Sockel", "#77736b", 0.95)
@@ -27,9 +27,22 @@ glas = lambda: mat("Glasruta", "#b9d3da", 0.25, alpha=0.3)
 morkglas = lambda: mat("Morkt glas", "#34434c", 0.2)
 tant = lambda: mat("Tant fonster", "#d9a860", 0.4, glod=0.55)   # någon är hemma
 jarn = lambda: mat("Jarn", "#26282a", 0.5, 0.6)
-tegel_ = lambda: [mat("Taktegel 1", "#a8543a", 0.85), mat("Taktegel 2", "#93452f", 0.85), mat("Taktegel 3", "#b7694a", 0.85)]
+tegel_ = lambda: [mat("Taktegel 1", "#6d4a40", 0.95), mat("Taktegel 2", "#5c443d", 0.95), mat("Taktegel 3", "#765850", 0.95)]
 skiffer_ = lambda: [mat("Skiffer 1", "#4b5058", 0.7), mat("Skiffer 2", "#41464d", 0.7), mat("Skiffer 3", "#565b62", 0.7)]
-arg_ = lambda: mat("Arg koppar", "#6fae9b", 0.7)
+arg_ = lambda: mat("Arg koppar", "#7a9a90", 0.7)
+
+
+def smuts(p, h=99.0, takfot=0.0):
+    """Sot och regnvatten: mörkt vid marken och under takfoten, fläckigt däremellan. h är takfotens höjd."""
+    n = noise.noise(p * 0.55) * 0.5 + noise.noise(p * 1.7) * 0.35
+    rinn = max(0, noise.noise(Vector((p.x * 2.6, p.y * 2.6, p.z * 0.22))))              # ränder som rinner nedåt
+    s = 0.2 + 0.26 * n + 0.5 * math.exp(-max(0, p.z) / 0.55) + 0.5 * rinn + takfot
+    if p.z < h:
+        s += 0.3 * math.exp(-(h - p.z) / 0.6)
+    s = min(0.72, max(0, s))
+    return (1 - s, 1 - s * 1.02, 1 - s * 1.08)
+
+
 blad_ = lambda: [mat("Blad 1", "#4e7a35", 0.9), mat("Blad 2", "#638f3f", 0.9), mat("Blad 3", "#3f6a30", 0.9)]
 blom_ = lambda: [mat("Blomma 1", "#c8324f", 0.8), mat("Blomma 2", "#e9a6bd", 0.8), mat("Blomma 3", "#f0d25a", 0.8)]
 
@@ -122,6 +135,7 @@ class Hus:
         self.b, self.d, self.h, self.tak, self.langs = b, d, h, tak, langs
         self.lut, self.buk, self.svank, self.krok, self.slump = lut, buk, svank, krok, random.Random(fro)
         self.fas, self.start, self.hinder = self.slump.uniform(0, 6), len(bo.delar), []
+        self.rinner = []
         self.puts, self.takm = farg(puts, 0.95), kulor or tegel_()
         x, y, t = b / 2, d / 2, VAGG
         # Sett utifrån går u åt höger, z uppåt och inn in i huset.
@@ -147,6 +161,7 @@ class Hus:
         oppet = z + h < BOTTEN if oppet is None else oppet
         r, s, sn = self.ruta, sida, snickeri()
         l, hog = u - b / 2, u + b / 2
+        self.rinner.append((sida, l - 0.1, hog + 0.1, z))
         if oppet:
             self.hal[s].append((l, hog, z, z + h))
         inn = VAGG if oppet else 0.05
@@ -196,12 +211,13 @@ class Hus:
             r(sida, l - 0.18, hog + 0.18, 0, 0.09, -0.42, 0.02, sockel_(), 0.02)
 
     def vaggar(self, inne=True, sockel=0.35):
+        tat = 0.3                                                                       # tätt mellan hörnen, så att smutsen får form
         for s, (langd, f) in self.sidor.items():
             hal, ut = self.hal[s], Vector(f(0, 0, 0)) - Vector(f(0, 0, 1))
             for inn, topp, m, mot in ((0, self.h, self.puts, ut), *(((VAGG, BOTTEN, puts_in(), -ut),) if inne else ())):
                 l = langd / 2 - (VAGG if inn else 0)
-                us = sorted({round(x, 4) for a, b in zip(*(lambda k: (k, k[1:]))(sorted({-l, l, *(x for h in hal for x in h[:2])}))) for x in delat(a, b)})
-                zs = sorted({round(x, 4) for a, b in zip(*(lambda k: (k, k[1:]))(sorted({0, topp, *(min(x, topp) for h in hal for x in h[2:])}))) for x in delat(a, b)})
+                us = sorted({round(x, 4) for a, b in zip(*(lambda k: (k, k[1:]))(sorted({-l, l, *(x for h in hal for x in h[:2])}))) for x in delat(a, b, 0.6 if inn else tat)})
+                zs = sorted({round(x, 4) for a, b in zip(*(lambda k: (k, k[1:]))(sorted({0, topp, *(min(x, topp) for h in hal for x in h[2:])}))) for x in delat(a, b, 0.6 if inn else tat)})
                 horn, ytor, nr = [], [], {}
                 def h(u, z):
                     if (u, z) not in nr:
@@ -312,7 +328,18 @@ class Hus:
         for t in (-0.12, 0.12):
             lada(0.012, 0.012, 0.12, (x, y + t, z + 0.51), jarn())
 
+    def smuts(self, p):
+        r = 0.0
+        for s, a, b, z in self.rinner:                                                  # under fönsterblecken
+            if 0 < z - p.z < 1.3:
+                u, ut = {"fram": (p.x, -self.d / 2 - p.y), "bak": (-p.x, p.y - self.d / 2), "vanster": (-p.y, -self.b / 2 - p.x), "hoger": (p.y, p.x - self.b / 2)}[s]
+                if abs(ut) < 0.12 and a < u < b:
+                    r = 0.34 * (1 - (z - p.z) / 1.3)
+        inne = abs(p.x) < self.b / 2 - 0.1 and abs(p.y) < self.d / 2 - 0.1 and p.z < BOTTEN + 0.05
+        return (1, 1, 1) if inne else smuts(p, self.h, r)
+
     def fardig(self):
+        bo.smutsa(bo.delar[self.start:], self.smuts)
         for o in bo.delar[self.start:]:
             bpy.context.view_layer.objects.active = o
             m, inv = o.matrix_world.copy(), o.matrix_world.inverted()
@@ -323,7 +350,7 @@ class Hus:
 
 # ------------------------------------------------------------------- Husen
 def gathus_lagt():
-    h = Hus(8.4, 6.2, 2.95, 2.5, puts="#dcae5c", lut=(0.012, 0.0), svank=0.2, buk=0.07, krok=0.16, fro=3)
+    h = Hus(8.4, 6.2, 2.95, 2.5, puts="#c9bda4", lut=(0.012, 0.0), svank=0.2, buk=0.07, krok=0.16, fro=3)
     h.dorr("fram", 0.5, kulor="#35614f")
     for u in (-3.1, -1.45, 2.3, 3.5):
         h.fonster("fram", u, 0.85, 0.8, 1.2, luckor=None if u > 2 else "#4d7a66", lada_=u in (-1.45, 2.3))
@@ -344,7 +371,7 @@ def gathus_lagt():
 
 
 def gathus_tva():
-    h = Hus(7.6, 7.0, 5.5, 2.7, puts="#c98f86", lut=(-0.02, 0.012), svank=0.16, buk=0.14, krok=-0.3, fro=8)
+    h = Hus(7.6, 7.0, 5.5, 2.7, puts="#b8a9a2", lut=(-0.02, 0.012), svank=0.16, buk=0.14, krok=-0.3, fro=8)
     h.dorr("fram", -2.6, kulor="#2f4f6d")
     for u in (-0.75, 1.15, 2.85):
         h.fonster("fram", u, 0.8, 0.95, 1.4, lada_=u > 1)
@@ -368,7 +395,7 @@ def gathus_tva():
 
 
 def gavelhus():
-    h = Hus(5.4, 8.0, 7.6, 3.3, langs="y", kulor=skiffer_(), puts="#8fa9b0", lut=(0.022, 0.018), svank=0.14, buk=0.1, krok=0.12, fro=5)
+    h = Hus(5.4, 8.0, 7.6, 3.3, langs="y", kulor=skiffer_(), puts="#acb6b8", lut=(0.022, 0.018), svank=0.14, buk=0.1, krok=0.12, fro=5)
     h.dorr("fram", 1.45, kulor="#8a3b32")
     h.fonster("fram", -0.9, 0.7, 1.9, 1.5, sprojs=(3, 1))
     for z in (3.35, 5.75):
@@ -393,7 +420,7 @@ def gavelhus():
 
 
 def korsvirke():
-    h = Hus(6.8, 5.8, 5.0, 2.9, puts="#efe6d0", lut=(0.028, -0.012), svank=0.24, buk=0.06, krok=0.05, fro=12)
+    h = Hus(6.8, 5.8, 5.0, 2.9, puts="#f3eddd", lut=(0.028, -0.012), svank=0.24, buk=0.06, krok=0.05, fro=12)
     h.dorr("fram", 0.0, kulor="#6b4a2f")
     for u in (-2.35, 2.35):
         h.fonster("fram", u, 0.9, 1.0, 1.1, lada_=True, sprojs=(2, 1))
@@ -425,7 +452,7 @@ def korsvirke():
 
 
 def hornhus():
-    h = Hus(9.0, 7.4, 8.2, 2.9, puts="#a8553f", lut=(0.006, 0.006), svank=0.1, buk=0.08, krok=0.1, fro=21)
+    h = Hus(9.0, 7.4, 8.2, 2.9, puts="#986f62", lut=(0.006, 0.006), svank=0.1, buk=0.08, krok=0.1, fro=21)
     h.dorr("fram", 1.2, 1.25, 2.2, kulor="#2e4a41")
     for u in (-0.75, 3.1):
         h.fonster("fram", u, 0.65, 1.5, 1.6, sprojs=(2, 1))
@@ -464,7 +491,7 @@ def hornhus():
 
 
 def portgang():
-    h = Hus(6.6, 6.0, 5.3, 2.5, puts="#d8cdb4", lut=(-0.012, 0.01), svank=0.2, buk=0.06, krok=0.1, fro=30)
+    h = Hus(6.6, 6.0, 5.3, 2.5, puts="#cdc8b9", lut=(-0.012, 0.01), svank=0.2, buk=0.06, krok=0.1, fro=30)
     B, S, R = 2.7, 1.75, 1.35                                                               # portens bredd, höjd till valvet och valvets radie
     for s in ("fram", "bak"):
         h.hal[s].append((-R, R, 0, S + R))
@@ -506,7 +533,7 @@ def portgang():
 
 
 def gardshus():
-    h = Hus(4.8, 3.8, 2.7, 1.5, puts="#8c4436", lut=(0.03, 0.0), svank=0.17, buk=0.04, krok=0.06, fro=44)
+    h = Hus(4.8, 3.8, 2.7, 1.5, puts="#81574d", lut=(0.03, 0.0), svank=0.17, buk=0.04, krok=0.06, fro=44)
     h.dorr("fram", -1.2, 1.05, 2.0, kulor="#2f5b6b", ljus=False)
     h.fonster("fram", 0.95, 0.85, 1.5, 1.1, sprojs=(2, 1))
     h.fonster("hoger", 0, 0.95, 0.9, 1.0)
@@ -779,4 +806,5 @@ STAD = {
 
 if __name__ == "__main__":
     bo.ALLA = STAD
+    bo.TEXTUR = {**{n: "vit-puts" for n in ("gathus-lagt", "gathus-tva", "gavelhus", "korsvirkeshus", "portgang")}, "hornhus": "tegel"}
     bo.huvud()

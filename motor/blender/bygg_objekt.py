@@ -741,13 +741,40 @@ ALLA = {
 }
 
 
+TEXTUR = {}
+
+
 def rensa():
     delar.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+def smutsa(objekt, smuts):
+    """Smuts som hörnfärger. smuts(p) ger en färg (r, g, b) som ytans färg gångras med, 1 är rent."""
+    for o in objekt:
+        if o.type != "MESH":
+            bpy.ops.object.select_all(action="DESELECT")
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.convert(target="MESH")
+        a, f = o.data.color_attributes.new("Smuts", "FLOAT_COLOR", "POINT"), o.matrix_world.copy()
+        for v, c in zip(o.data.vertices, a.data):
+            c.color = (*smuts(f @ v.co), 1)
+
+
+def visa_smuts(objekt):
+    for m in {m for o in objekt if "Smuts" in o.data.color_attributes for m in o.data.materials}:
+        t, b = m.node_tree, next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        a, x = t.nodes.new("ShaderNodeVertexColor"), t.nodes.new("ShaderNodeMixRGB")
+        a.layer_name, x.blend_type = "Smuts", "MULTIPLY"
+        x.inputs[0].default_value, x.inputs[1].default_value = 1, b.inputs["Base Color"].default_value
+        t.links.new(a.outputs[0], x.inputs[2])
+        t.links.new(x.outputs[0], b.inputs["Base Color"])
+
+
 def fota(objekt, fil, bredd):
     s = bpy.context.scene
+    visa_smuts(objekt)
     lada_ = [v.co for o in objekt for v in o.data.vertices]
     lo, hi = [min(c[i] for c in lada_) for i in range(3)], [max(c[i] for c in lada_) for i in range(3)]
     mitt, r = (Vector(lo) + Vector(hi)) / 2, (Vector(hi) - Vector(lo)).length / 2
@@ -810,7 +837,7 @@ def bygg(namn, bilder, blend):
     for o in ihop:
         o.data.transform(Matrix.Translation(flytt))
     storlek = [round(hi[0] - lo[0], 3), round(hi[2] - lo[2], 3), round(hi[1] - lo[1], 3)]
-    bpy.ops.export_scene.gltf(filepath=str(UT / f"{namn}.glb"), export_format="GLB", export_yup=True, export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=str(UT / f"{namn}.glb"), export_format="GLB", export_yup=True, export_apply=True, export_vertex_color="ACTIVE")
     if hinder:
         hinder = [[b, h, d, round(x + flytt.x, 3), y, round(z - flytt.y, 3)] for b, h, d, x, y, z in hinder]
     material = {m.name: m for o in ihop for m in o.data.materials}
@@ -819,6 +846,8 @@ def bygg(namn, bilder, blend):
     srgb = [round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)) for c in rgb]
     info = {"namn": titel, "kategori": kategori, "storlek": storlek, "farg": "#%02x%02x%02x" % tuple(srgb),
             "bilder": sorted((n for n in material if n.startswith("Bild")), key=lambda n: int(n[5:] or 0)), "hinder": hinder}
+    if namn in TEXTUR:                        # texturen som väljs när objektet ställs ut
+        info["textur"] = TEXTUR[namn]
     if leder:                                 # punkten som delen vrids kring, i motorns riktningar
         info["leder"] = {k: [round(x + flytt.x, 3), round(z + flytt.z, 3), round(-y - flytt.y, 3)] for k, (x, y, z) in leder.items()}
     if blend:

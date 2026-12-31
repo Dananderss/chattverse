@@ -22,7 +22,7 @@ function laggUt(geo) {
 }
 
 export class Modeller {
-  constructor(varld, mapp = '/objekt') { this.varld = varld; this.mapp = mapp; this.katalog = {}; this.filer = new Map(); this.klara = new Map(); this.material = new Map(); }
+  constructor(varld, mapp = '/objekt') { this.varld = varld; this.mapp = mapp; this.katalog = {}; this.filer = new Map(); this.klara = new Map(); this.material = new Map(); this.smutsiga = new Map(); }
 
   async ladda() {
     const svar = await fetch(`${this.mapp}/objekt.json`);
@@ -34,7 +34,7 @@ export class Modeller {
   }
 
   // Ett nytt objekt till "Lägg till".
-  mall(modell) { const k = this.katalog[modell]; return { typ: 'modell', modell, namn: k.namn, kategori: k.kategori, storlek: [...k.storlek], farg: k.farg, ...(k.privat && { privat: true }) }; }
+  mall(modell) { const k = this.katalog[modell]; return { typ: 'modell', modell, namn: k.namn, kategori: k.kategori, storlek: [...k.storlek], farg: k.farg, ...(k.textur && { textur: k.textur }), ...(k.privat && { privat: true }) }; }
 
   // Hur blank objektets egen färg är från början, för reglaget i redigeraren.
   grov(modell) { const m = this.klara.get(modell)?.find(d => d.mat.name === 'Farg'); return m ? Math.round(m.mat.roughness * 100) / 100 : 1; }
@@ -74,6 +74,16 @@ export class Modeller {
     return this.material.get(nyckel);
   }
 
+  // Delar med smuts har hörnfärger, som mörkar materialets färg.
+  smutsig(m) {
+    if (m.transparent || m.emissiveIntensity && m.emissive?.getHex()) return m;
+    if (!this.smutsiga.has(m)) {
+      const s = m.clone(); s.vertexColors = true; this.smutsiga.set(m, s);
+      if (this.varld.material.blanka.has(m)) this.varld.material.blanka.add(s);
+    }
+    return this.smutsiga.get(m);
+  }
+
   bygg(g, o, id) {
     const k = this.katalog[o.modell];
     if (!k) { this.varld.lada(g, id, this.varld.mat('#c0392b'), o.storlek || [1, 1, 1], [0, 0, 0]); return; }   // saknas i katalogen
@@ -84,7 +94,7 @@ export class Modeller {
       const grupp = new THREE.Group(), leder = {}; grupp.scale.set(a, b, c);
       for (const [namn, punkt] of Object.entries(k.leder ?? {})) { const l = leder[namn] = new THREE.Group(); l.position.set(...punkt); grupp.add(l); }
       for (const d of delar) {
-        const m = new THREE.Mesh(d.geo, this.materialFor(o, d.mat));
+        const mat = this.materialFor(o, d.mat), m = new THREE.Mesh(d.geo, d.geo.attributes.color ? this.smutsig(mat) : mat);
         m.castShadow = !m.material.transparent; m.receiveShadow = true; (leder[d.led] ?? grupp).add(m);
       }
       if (k.leder) g.userData.leder = leder;
