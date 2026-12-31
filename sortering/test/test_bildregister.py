@@ -40,6 +40,7 @@ class Prov(unittest.TestCase):
         nu = {f"0000000{i}-A.jpg": f"mat_{i}" for i in (1, 2, 3, 5)}
         r = b.ratta("00000002-A.jpg = djur_hund\nGodkända: 1-3, 5", set(nu), nu)
         self.assertEqual(r, {**nu, "00000002-A.jpg": "djur_hund"})
+        self.assertEqual(b.ratta("a.jpg = djur_okapi_eklam", {"a.jpg"}, syften=["Reklam", "MVP"]), {"a.jpg": "djur_okapi_Reklam"})
         for fel in ("Godkända: 4", "c.jpg = meme", "a.jpg = ../x"):
             with self.assertRaises(ValueError):
                 b.ratta(fel, {"a.jpg"})

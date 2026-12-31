@@ -13,7 +13,7 @@ dialog{max-width:min(900px,95vw);max-height:92vh;overflow:auto}dialog img{max-wi
 <div class=rad><label>Visa <select id=grupp></select></label><label><input type=checkbox id=klara> Visa även klara</label><span id=antal role=status></span>
 <button id=fore>Förra sidan</button><button id=nasta>Nästa sida</button></div>
 <div id=grid></div><datalist id=syften></datalist>
-<footer><div class=rad id=andra><b id=valda></b><select id=kat aria-label=Kategori></select><input id=detalj aria-label="Beskrivning eller namn" placeholder="beskrivning eller namn"><input id=syfte aria-label=Syfte list=syften placeholder="syfte, till exempel Hus"><button id=satt>Ändra de valda</button><button id=bort>Märk DELETE</button><button id=avmark>Avmarkera</button></div>
+<footer><div class=rad id=andra><b id=valda></b><select id=kat aria-label=Kategori></select><input id=detalj aria-label="Beskrivning eller namn" placeholder="beskrivning eller namn"><input id=syfte aria-label=Syfte list=syften placeholder="syfte, till exempel Hus"><button id=satt>Ändra de valda</button><button id=taforslag>Ta de föreslagna syftena</button><button id=bort>Märk DELETE</button><button id=avmark>Avmarkera</button></div>
 <div class=rad><button id=godkann></button><button id=markera>Markera alla på sidan</button><button id=angra>Ångra senaste</button><button id=kopiera>Kopiera till projektet</button><span id=status role=status></span></div></footer>
 <dialog id=stor><button id=stang>Stäng</button><img id=storbild alt=""><p id=storinfo></p><div id=samtal></div></dialog>
 <script id=data type=application/json>DATA</script>
@@ -47,6 +47,7 @@ $('grupp').onchange=()=>{sida=0;V.clear();rita()};$('klara').onchange=()=>{V.cle
 const stad=x=>x.trim().replace(/[<>:"/\\|?*=]/g,'').replace(/[\s_]+/g,'-');
 $('satt').onclick=()=>{const k=$('kat').value,d=stad($('detalj').value),s=$('syfte').value.split(',').map(stad).filter(Boolean).join('_');if(!k&&!d&&!s)return $('status').textContent='Välj först vad som ska ändras';
   andra([...V],b=>{const f=delar(b);S[b.fil]={n:[k||f[0],d||f[1],s||f[2]]}});$('kat').value=$('detalj').value=$('syfte').value=''};
+$('taforslag').onclick=()=>{const m=[...V].filter(b=>b.forslag);if(!m.length)return $('status').textContent='De valda har inget föreslaget syfte';andra(m,b=>{const f=delar(b);S[b.fil]={n:[f[0],f[1],b.forslag]}})};
 $('bort').onclick=()=>andra([...V],b=>S[b.fil]={n:[delar(b)[0].replace('_DELETE','')+'_DELETE','','']});$('avmark').onclick=()=>{V.clear();rita()};
 $('markera').onclick=()=>{visas.forEach(b=>V.add(b));rita()};$('godkann').onclick=()=>{const kvar=new Set(V);andra(visas.filter(b=>!V.has(b)&&!S[b.fil]),b=>S[b.fil]={ok:1});V=kvar;rita();scrollTo(0,0)};
 $('angra').onclick=()=>{S=JSON.parse(historik.pop());spara();rita()};$('stang').onclick=()=>$('stor').close();

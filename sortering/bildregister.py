@@ -88,7 +88,13 @@ def tolka(namn, syften):
     return {"kategori": kategori.lower(), "detalj": "-".join(x for x in resten.split("_") if x), "syfte": ", ".join(s for s in syften if s in hittade)}
 
 
-def ratta(text, filer, namn_nu=None):
+def laga(namn, syften):
+    """Första provsidan tappade förslagets första bokstav, så "soteric" blir Esoteric igen."""
+    hela = {s.lower() for s in syften}
+    return "_".join(next((s for s in syften if len(d) > 2 and d.lower() == s[1:].lower() and d.lower() not in hela), d) for d in namn.split("_"))
+
+
+def ratta(text, filer, namn_nu=None, syften=()):
     """Läser rättelserna. Ett okänt filnamn stoppar allt, så att ingen rättelse tappas bort.
     En godkänd bild behåller namnet den har i registret, namn_nu. "40-95" är alla bilder i registret mellan de numren."""
     ut = {}
@@ -105,7 +111,7 @@ def ratta(text, filer, namn_nu=None):
             fil, namn = (x.strip() for x in rad.split("=", 1))
             if fil not in filer or not namn or re.search(r'[<>:"/\\|?*]', namn):
                 raise ValueError(f"Kan inte läsa rättelsen: {rad.strip()}")
-            ut[fil] = namn
+            ut[fil] = laga(namn, syften)
     return ut
 
 
@@ -310,7 +316,7 @@ def main():
     if val == "ratta":
         with (UT / "register.csv").open(encoding="utf-8-sig", newline="") as f:
             nu = {r["gammalt namn"]: "_".join(x for x in (r["kategori"], r["detalj"], r["syfte"].replace(", ", "_")) if x) for r in csv.DictReader(f, delimiter=";")}
-        nya = ratta(Path(sys.argv[2]).read_text(encoding="utf-8"), filer | set(rattade), nu)
+        nya = ratta(Path(sys.argv[2]).read_text(encoding="utf-8"), filer | set(rattade), nu, syften)
         rattade |= nya
         (UT / "rattelser.json").write_text(json.dumps(rattade, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{len(nya)} införda, {len(rattade)} sammanlagt")

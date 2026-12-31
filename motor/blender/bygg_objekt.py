@@ -781,7 +781,7 @@ def fota(o, fil, bredd):
 def bygg(namn, bilder, blend):
     funk, titel, kategori, hinder = ALLA[namn]
     rensa()
-    funk()
+    hinder = funk() or hinder   # ett hus räknar ut sina egna väggar
     bpy.ops.object.select_all(action="DESELECT")
     for o in delar:
         o.select_set(True)
