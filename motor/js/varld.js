@@ -38,7 +38,7 @@ export class Varld {
     this.sagTill = sagTill;
     this.objekt = {}; this.grupper = new Map(); this.hinder = [];
     this.texturer = new Map(); this.material = new Map();
-    this.historik = []; this.ko = []; this.skickar = false;
+    this.historik = []; this.framtid = []; this.ko = []; this.skickar = false;
     this.media = {}; this.dialoger = {}; this.dialogtext = {};
     this.volym = {};   // vreden som spelaren har vridit på, gäller tills sidan laddas om
     this.vidAndring = () => {};
@@ -81,21 +81,25 @@ export class Varld {
   }
 
   // andringar: [{id, efter}], där efter = null tar bort objektet
-  andra(andringar, minns = true) {
+  andra(andringar, minns = true) {   // högst 200 steg går att ångra
     const steg = andringar.map(({ id, efter }) => ({ id, fore: kopia(this.objekt[id]), efter: kopia(efter) }))
       .filter(a => !lika(a.fore, a.efter));
     if (!steg.length) return;
     for (const a of steg) this.satt(a.id, a.efter);
-    if (minns) this.historik.push(steg);
+    if (minns) { this.historik.push(steg); this.framtid = []; if (this.historik.length > 200) this.historik.shift(); }
     this.ko.push(...steg);
     this.vidAndring();
     this.skicka();
   }
 
-  angra() {
-    const steg = this.historik.pop();
-    if (!steg) return this.sagTill('Inget att ångra');
-    this.andra(steg.map(a => ({ id: a.id, efter: a.fore })), false);
+  // hall -1 ångrar och 1 gör om. Ger tillbaka id på objektet som ändrades.
+  angra(hall = -1) {
+    const [fran, till] = hall < 0 ? [this.historik, this.framtid] : [this.framtid, this.historik], [nu, ny] = hall < 0 ? ['efter', 'fore'] : ['fore', 'efter'];
+    const steg = fran.pop();
+    if (!steg) return this.sagTill(hall < 0 ? 'Inget att ångra' : 'Inget att göra om');
+    if (steg.some(a => !lika(this.objekt[a.id] ?? null, a[nu]))) return this.sagTill('Objektet har ändrats på annat håll sedan dess, så det steget hoppades över.', 5000);
+    till.push(steg); this.andra(steg.map(a => ({ id: a.id, efter: a[ny] })), false);
+    return steg[0].id;
   }
 
   async skicka() {
@@ -108,7 +112,7 @@ export class Varld {
         this.ko.splice(0, bit.length);
         for (const k of konflikter) this.satt(k.id, k.nu);
         if (konflikter.length) {
-          this.historik = [];
+          this.historik = []; this.framtid = [];
           this.sagTill('Objektet hade ändrats i filen samtidigt. Filens version visas nu.', 6000);
           this.vidAndring();
         }
@@ -264,7 +268,8 @@ const BYGG = {
     this.lada(g, id, this.mat(o.farg), [b * 0.5, h, b * 0.5], [0, 0, 0]);
     this.lada(g, id, this.mat(o.farg), [b * 0.4, 0.1, 1.3], [0, h - 0.1, 0.6], false);
     const k = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.6), ljus.lampa);
-    k.position.set(0, h - 0.2, 1.1); k.name = 'lampa'; g.add(k);
+    k.material = ljus.lampa.clone(); k.userData.egen = true;   // egen, så att varje lykta kan flimra för sig
+    k.position.set(0, h - 0.2, 1.1); k.name = 'lampa'; g.add(k); g.userData.lampa = k;
   },
   trad(g, o, id) {
     const [b, h, d] = o.storlek;

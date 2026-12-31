@@ -11,9 +11,29 @@ const LAGEN = [
   [ 0.35, ...F('#4d8fd6', '#cfe0ea', '#fff3df'), 2.60, 1.60],
 ];
 
+// Varje lykta har ett eget liv: styrkan driver långsamt, och ibland blinkar, flimrar eller dämpas den.
+// Ungefär var tolfte har glappkontakt och gör det oftare. Går inte att ställa in, det är bara så lyktor är.
+class Lampliv {
+  constructor(id) {
+    let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    this.fas = h % 628 / 100; this.snitt = h % 12 === 5 ? 35 : 240; this.tid = 0; this.vantan();
+  }
+  vantan() { this.nasta = -Math.log(1 - Math.random() * 0.98) * this.snitt + 4; this.typ = null; }
+  steg(dt, lugn) {
+    this.tid += dt; this.nasta -= dt;
+    const drift = 0.97 + 0.03 * Math.sin(this.tid * 0.7 + this.fas) * Math.sin(this.tid * 0.23 + this.fas * 2);
+    if (this.nasta > 0) return drift;
+    if (!this.typ) { const s = Math.random(); this.typ = lugn || s > 0.7 ? 'dampas' : s > 0.35 ? 'flimrar' : 'blinkar'; this.langd = { dampas: 5, flimrar: 1.6, blinkar: 0.45 }[this.typ] * (0.7 + Math.random() * 0.8); this.t = 0; this.niva = 1; this.byte = 0; }
+    if ((this.t += dt) > this.langd) { this.vantan(); return drift; }
+    if (this.typ === 'dampas') return drift * (1 - 0.35 * Math.sin(this.t / this.langd * Math.PI));
+    if ((this.byte -= dt) <= 0) { this.byte = 0.05 + Math.random() * 0.14; this.niva = this.typ === 'blinkar' ? (this.niva < 0.6 ? 1 : 0.4) : 0.55 + Math.random() * 0.45; }
+    return drift * this.niva;
+  }
+}
+
 export class Himmel {
   constructor(scen, varld) {
-    this.varld = varld; this.tid = 12; this.stopp = false;
+    this.varld = varld; this.liv = new Map(); this.lugn = matchMedia('(prefers-reduced-motion: reduce)'); this.tid = 12; this.stopp = false;
     this.u = { topp: { value: new THREE.Color() }, horisont: { value: new THREE.Color() }, solRiktning: { value: new THREE.Vector3() }, natt: { value: 0 } };
     this.dom = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 20), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
@@ -71,7 +91,10 @@ export class Himmel {
     this.sol.position.copy(riktning).multiplyScalar(h < 0 ? -1 : 1).setY(Math.max(0.12, Math.abs(riktning.y))).multiplyScalar(150).add(m);
 
     const styrka = this.lyktstyrka(this.tid);
-    ljus.lampa.emissiveIntensity = styrka * 2.2;
+    for (const [id, g] of this.varld.grupper) if (g.userData.lampa) {
+      if (!this.liv.has(id)) this.liv.set(id, new Lampliv(id));
+      const l = this.liv.get(id); l.nu = l.steg(dt, this.lugn.matches); g.userData.lampa.material.emissiveIntensity = styrka * 2.2 * l.nu;
+    }
     ljus.fonster.emissiveIntensity = styrka * 0.9;
     if ((this.nasta -= dt) <= 0) {
       this.nasta = 0.25;
@@ -80,11 +103,11 @@ export class Himmel {
         const o = this.varld.objekt[id];   // hus har en lampa i taket
         if (o.typ === 'hus') p.set(o.pos[0], o.pos[1] + o.storlek[1] - 0.8, o.pos[2]);
         else g.getObjectByName('lampa').getWorldPosition(p);
-        lista.push([p.distanceToSquared(kamera.position), p.clone(), o.typ === 'hus' ? 40 : 85]);
+        lista.push([p.distanceToSquared(kamera.position), p.clone(), o.typ === 'hus' ? 40 : 85, id]);
       }
       lista.sort((x, y) => x[0] - y[0]);
-      this.lampor.forEach((l, n) => { l.userData.pa = !!lista[n]; if (lista[n]) { l.userData.max = lista[n][2]; l.position.copy(lista[n][1]).y -= 0.3; } });
+      this.lampor.forEach((l, n) => { l.userData.pa = !!lista[n]; if (lista[n]) { l.userData.max = lista[n][2]; l.userData.id = lista[n][3]; l.position.copy(lista[n][1]).y -= 0.3; } });
     }
-    for (const l of this.lampor) l.intensity = l.userData.pa ? styrka * l.userData.max : 0;
+    for (const l of this.lampor) l.intensity = l.userData.pa ? styrka * l.userData.max * (this.liv.get(l.userData.id)?.nu ?? 1) : 0;
   }
 }

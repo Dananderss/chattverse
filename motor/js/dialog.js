@@ -1,20 +1,21 @@
 // Spelar upp dialoger, ritar pratbubblan och sköter ljudet på skärmarna.
 import * as THREE from 'three';
 import { HUMOR, kontur } from './replik.js';
-import { vrede } from './vrede.js';
 
 const $ = id => document.getElementById(id);
 const MITT = new THREE.Vector2();
 
 export class Dialog {
-  constructor(varld, kamera, duk) {
-    Object.assign(this, { varld, kamera, nu: null, nara: null, sikte: null, tid: 0 });
+  constructor(varld, kamera, duk, spelare) {
+    Object.assign(this, { varld, kamera, spelare, paus: false, nu: null, nara: null, sikte: null, tid: 0 });
     this.stilla = matchMedia('(prefers-reduced-motion: reduce)');
     this.strale = new THREE.Raycaster(); this.strale.far = 6;
-    this.mat = vrede(7, () => {}); $('volym').append(this.mat);
+    $('rpaus').onclick = () => this.pausa(); $('rslut').onclick = () => this.avbryt();
     duk.addEventListener('wheel', e => { if (this.sikte) { e.preventDefault(); this.vrid(-Math.sign(e.deltaY) * 0.5); } }, { passive: false });
-    duk.addEventListener('mousedown', e => { this.haller = e.button === 0 && !!this.sikte; });
-    addEventListener('mouseup', () => { this.haller = false; });
+    // Så länge man håller i vredet styr musen bara vredet och inte kameran.
+    duk.addEventListener('mousedown', e => { this.haller = spelare.haller = e.button === 0 && !!this.sikte; });
+    addEventListener('mouseup', e => { if (e.button === 0) this.haller = spelare.haller = false; });
+    addEventListener('blur', () => { this.haller = spelare.haller = false; });
     addEventListener('mousemove', e => { if (this.haller) this.vrid((e.movementX - e.movementY) / 40); });
   }
 
@@ -24,16 +25,21 @@ export class Dialog {
   }
   // scen är platsen man måste vara nära. Utan den spelas dialogen var man än är.
   spela(d, scen = null, i = 0) { this.avbryt(); this.nu = { d, scen }; this.visa(i); }
-  avbryt() { this.volym?.disconnect(); this.stang(); this.nu = null; }
+  pausa(pa = !this.paus) {   // tangenten Q
+    if (!this.nu && pa) return;
+    this.paus = pa; $('rpaus').textContent = pa ? 'Fortsätt' : 'Pausa'; $('replik').classList.toggle('pausad', pa);
+    if (pa) this.ljud?.suspend(); else this.ljud?.resume();
+  }
+  avbryt() { this.pausa(false); this.volym?.disconnect(); this.stang(); this.nu = null; }
 
   visa(i) {
     const n = this.nu, r = n.d.repliker[i];
-    this.stang();
+    this.stang(); this.pausa(false);
     if (!r) { this.nu = null; return; }
     n.i = i; n.r = r; n.kvar = 1.8 + r.text.length * 0.07; n.prat = r.humor === 'skratt' ? n.kvar * 0.7 : 0.25 + r.text.length * 0.055;
     n.figur = n.d.figur || this.varld.grupper.get(n.d.roller[r.vem]);
     const vem = document.createElement('b'); vem.textContent = r.vem;
-    $('replik').replaceChildren(vem, r.text); $('replik').hidden = false;
+    $('repliktext').replaceChildren(vem, r.text); $('replik').hidden = false;
     $('bubbeltext').textContent = r.text;
     const b = $('bubbla'); b.hidden = false; n.matt = [b.offsetWidth, b.offsetHeight]; b.hidden = true;
     this.prata(r);
@@ -79,19 +85,17 @@ export class Dialog {
   vrid(d) {
     const id = this.sikte; if (!id) return;
     this.varld.volym[id] = Math.round(THREE.MathUtils.clamp(this.styrka(id) + d, 0, 10) * 10) / 10;
-    this.varld.stallVrede(id, this.styrka(id)); this.mat.satt(this.styrka(id));
+    this.varld.stallVrede(id, this.styrka(id));
   }
   siktaPaVrede(igang) {
     const vreden = igang && !this.nu ? [...this.varld.grupper.values()].map(g => g.getObjectByName('vredesyta')).filter(Boolean) : [];
     this.strale.setFromCamera(MITT, this.kamera);
     const t = this.strale.intersectObjects(vreden, false)[0];
     if (!this.haller || !igang) this.sikte = t ? t.object.parent.userData.id : null;
-    $('volym').hidden = !this.sikte;
-    if (this.sikte) this.mat.satt(this.styrka(this.sikte));
   }
 
   uppdatera(dt, pos, igang) {
-    this.tid += dt;
+    if (!this.paus) this.tid += dt;
     this.nara = null; let plats = '', yta = Infinity;
     for (const [id, o] of Object.entries(this.varld.objekt)) {
       const dx = pos.x - o.pos[0], dz = pos.z - o.pos[2];
@@ -104,18 +108,18 @@ export class Dialog {
     if (!plats && Math.abs(pos.x) < 30 && Math.abs(pos.z) < 30 && this.varld.objekt.torget) plats = this.varld.objekt.torget.namn;
     $('plats').textContent = plats;
     this.siktaPaVrede(igang);
-    $('tips').textContent = !igang ? '' : this.sikte ? 'Vrid med mushjulet, eller håll vänster musknapp och dra' : this.nu ? 'E: nästa replik' : this.nara ? 'E: lyssna' : '';
+    $('tips').textContent = !igang ? this.byggtext?.() || '' : this.sikte ? 'Vrid med mushjulet, eller håll vänster musknapp och dra' : this.nu ? (this.paus ? 'Pausad. Q: fortsätt, E: nästa replik' : 'E: nästa replik, Q: pausa') : this.nara ? 'E: lyssna' : '';
 
     const n = this.nu;
     if (n) {
       const s = n.scen && this.varld.objekt[n.scen];
       if (n.scen && (!s || Math.hypot(pos.x - s.pos[0], pos.z - s.pos[2]) > Math.max(s.storlek[0], s.storlek[2]) + 4)) this.avbryt();
       else {
-        n.kvar -= dt; n.prat -= dt;
+        if (!this.paus) { n.kvar -= dt; n.prat -= dt; }
         const h = n.figur?.getObjectByName('huvud');
         if (h) {
           n.y ??= h.position.y;
-          const gap = n.prat > 0 ? Math.abs(Math.sin(n.prat * 16)) : 0;
+          const gap = n.prat > 0 && !this.paus ? Math.abs(Math.sin(n.prat * 16)) : 0;
           h.position.y = n.y + gap * 0.09; h.rotation.x = -gap * 0.18;
           this.bubbla(n);
         }
@@ -127,7 +131,7 @@ export class Dialog {
       const v = x.userData.video; if (!v) return;
       const a = g.position.distanceTo(pos);
       if (a < 60 && (igang || this.lyssna === id)) {
-        v.volume = THREE.MathUtils.clamp(1 - a / 40, 0, 1) ** 2 * this.styrka(id) / 10 * (this.nu ? 0.06 : 1);
+        v.volume = THREE.MathUtils.clamp(1 - a / 40, 0, 1) ** 2 * this.styrka(id) / 10 * (this.nu && !this.paus ? 0.06 : 1);
         if (v.paused && !x.userData.startar) { x.userData.startar = true; v.play().catch(() => {}).finally(() => { x.userData.startar = false; }); }
       } else if (!v.paused) v.pause();
     });

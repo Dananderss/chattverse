@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sv">
+<html lang="sv" spellcheck="false">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -15,8 +15,7 @@
 <div id="plats"></div>
 <div id="tips"></div>
 <div id="bubbla" hidden><svg id="bubbelram"><path/><path/></svg><span id="bubbeltext"></span></div>
-<div id="volym" hidden></div>
-<div id="replik" hidden></div>
+<div id="replik" hidden><span id="repliktext"></span><span class="replikknappar"><button id="rpaus" title="Q">Pausa</button> <button id="rslut">Avsluta</button></span></div>
 <div id="toast"></div>
 
 <div id="start">
@@ -29,6 +28,7 @@
       <tr><td><kbd>Shift</kbd></td><td>spring</td></tr>
       <tr><td><kbd>Mellanslag</kbd></td><td>hoppa</td></tr>
       <tr><td><kbd>E</kbd></td><td>lyssna på en dialog, nästa replik</td></tr>
+      <tr><td><kbd>Q</kbd></td><td>pausa dialogen</td></tr>
       <tr><td><kbd>Tab</kbd></td><td>byggläge på och av</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>släpp musen</td></tr>
     </table>
@@ -36,21 +36,20 @@
 </div>
 
 <aside id="panel" hidden>
-  <header><b>Byggläge</b><button id="stang" title="Tab">Gå runt</button></header>
-  <p class="svag">Håll ner mushjulet för att titta. WASD flyger, E upp, Q ner, Shift snabbt. Klicka för att markera.</p>
+  <header><b>Byggläge</b><button id="stang" title="Tab">Exit</button></header>
   <div class="rad verktyg">
-    <button data-lage="translate" title="1">Flytta</button>
-    <button data-lage="rotate" title="2">Vrid</button>
-    <button data-lage="scale" title="3">Storlek</button>
+    <button data-lage="translate" title="1, eller G för att dra med musen">Flytta</button>
+    <button data-lage="rotate" title="2, eller R för att vrida med musen">Vrid</button>
+    <button data-lage="scale" title="3, eller F för att ändra med musen">Storlek</button>
   </div>
   <div class="rad">
     <label class="kryss"><input type="checkbox" id="rutnat" checked> Fäst i halvmeter</label>
-    <button id="angra" title="Ctrl+Z">Ångra</button>
-  </div>
-  <fieldset><legend>Lägg till</legend><div id="nya"></div></fieldset>
-  <label>Hitta objekt <input id="sok" list="allaobjekt" placeholder="Skriv ett namn"></label>
-  <datalist id="allaobjekt"></datalist>
+    </div>
+  <div class="rad verktyg"><button id="angra" title="Ctrl+Z">Ångra</button><button id="gorom" title="Ctrl+Shift+Z eller Ctrl+Y">Gör om</button></div>
   <form id="valt" hidden></form>
+  <fieldset><legend>Lägg till</legend><div id="nya"></div></fieldset>
+  <fieldset><legend>Hitta objekt</legend><input id="sok" type="search" placeholder="Sök på namn" aria-label="Sök objekt"><div id="lista"></div></fieldset>
+  <datalist id="kategorier"></datalist>
   <fieldset><legend>Klockan</legend>
     <input type="range" id="tid" min="0" max="24" step="0.05">
     <label class="kryss"><input type="checkbox" id="tidstopp"> Stoppa tiden</label>

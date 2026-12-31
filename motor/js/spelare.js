@@ -10,15 +10,21 @@ export class Spelare {
     Object.assign(this, { kamera, duk, varld, flyger: false, aktiv: false, fart: 0, pos: new THREE.Vector3(), vrid: 0, lut: 0, pa: false });
     this.tangent = new Set();
     kamera.rotation.order = 'YXZ';
-    addEventListener('keydown', e => { if (!skriver() && !e.ctrlKey) this.tangent.add(e.code); });
+    addEventListener('keydown', e => { if (!skriver() && !e.ctrlKey && !this.sparr) this.tangent.add(e.code); });
     addEventListener('keyup', e => this.tangent.delete(e.code));
     addEventListener('blur', () => this.tangent.clear());
-    addEventListener('mousemove', e => { if (this.tittar()) this.titta(e.movementX, e.movementY); });
+    addEventListener('mousemove', e => {
+      if (!this.tittar()) return;
+      if (this.flyger && e.shiftKey) this.flytta(-e.movementX * 0.03, e.movementY * 0.03, 0); else this.titta(e.movementX, e.movementY);
+    });
+    duk.addEventListener('wheel', e => { if (this.flyger) { e.preventDefault(); this.flytta(0, 0, -Math.sign(e.deltaY) * (e.shiftKey ? 0.3 : 2)); } }, { passive: false });
     duk.addEventListener('mousedown', e => { if (this.flyger && e.button === 1) { e.preventDefault(); this.drar = true; } });
     addEventListener('mouseup', e => { if (e.button === 1) this.drar = false; });
     addEventListener('contextmenu', e => { if (e.target === duk) e.preventDefault(); });
   }
-  tittar() { return this.flyger ? this.drar : document.pointerLockElement === this.duk; }
+  // sida, upp och fram räknat från kameran
+  flytta(s, u, f) { this.pos.add(new THREE.Vector3(s, u, -f).applyEuler(new THREE.Euler(this.lut, this.vrid, 0, 'YXZ'))); }
+  tittar() { return this.flyger ? this.drar : !this.haller && document.pointerLockElement === this.duk; }
   titta(dx, dy) {
     this.vrid -= dx * 0.0022;
     this.lut = THREE.MathUtils.clamp(this.lut - dy * 0.0022, -1.55, 1.55);
@@ -33,7 +39,7 @@ export class Spelare {
     if (r.lengthSq()) r.normalize();
     const g = this.varld.data.granser;
     if (this.flyger) {
-      r.applyEuler(new THREE.Euler(this.lut, this.vrid, 0, 'YXZ')); r.y += ner('KeyE') - ner('KeyQ');
+      r.applyEuler(new THREE.Euler(this.lut, this.vrid, 0, 'YXZ')); r.y += ner('Space') - ner('KeyX');
       this.pos.addScaledVector(r, dt * (snabb ? 60 : 18));
       this.pos.y = THREE.MathUtils.clamp(this.pos.y, -OGON + 0.3, 200);
     } else if (this.aktiv) {

@@ -20,9 +20,9 @@ addEventListener('resize', storlek); storlek();
 
 const varld = new Varld(scen, sagTill);
 try { await varld.ladda(); } catch (e) { sagTill(`Kunde inte läsa världen: ${e.message}`, 1e9); throw e; }
-const himmel = new Himmel(scen, varld), spelare = new Spelare(kamera, duk, varld), dialog = new Dialog(varld, kamera, duk);
+const himmel = new Himmel(scen, varld), spelare = new Spelare(kamera, duk, varld), dialog = new Dialog(varld, kamera, duk, spelare);
 const bygg = new Bygg(scen, kamera, duk, varld, spelare, himmel); new Rita(varld, bygg);
-const manus = new Manus(varld, dialog); Object.assign(bygg, { manus, dialog });
+const manus = new Manus(varld, dialog); Object.assign(bygg, { manus, dialog }); dialog.byggtext = () => bygg.modal.text;
 const foto = new Foto(rit, scen, kamera, bygg), maklare = new Maklare({ scen, kamera, varld, spelare, himmel, dialog, bygg, foto });
 foto.maklare = bygg.maklare = maklare;
 himmel.tid = varld.data.klockan ?? 12;
@@ -44,6 +44,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab') { e.preventDefault(); byggLage(!spelare.flyger); }
   if (e.code === 'Space' && igang) e.preventDefault();
   if (e.code === 'KeyE' && !e.repeat && igang && !spelare.flyger) dialog.tryck();
+  if (e.code === 'KeyQ' && !e.repeat && igang) dialog.pausa();
 });
 
 let forra = performance.now();
