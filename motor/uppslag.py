@@ -6,6 +6,8 @@ Varje uppslag är en egen textfil i ../privat/encyklopedi och hamnar aldrig i Gi
   typ: Karaktär
   alias: ett annat namn, ett till
   kopplat: Namnet på ett annat uppslag
+  plats: Var uppslaget hör hemma, en eller flera
+  tema: Lore, Reklam
   objekt: id-i-världen
   status: Utkast
 
@@ -32,7 +34,8 @@ from pathlib import Path
 MAPP = Path(__file__).resolve().parent.parent / "privat" / "encyklopedi"
 TYPER = ["Karaktär", "Plats", "Föremål", "Händelse", "Uttryck"]
 STATUS = ["Utkast", "Klart"]
-FALT = ("typ", "alias", "kopplat", "objekt", "status")
+FALT = ("typ", "alias", "kopplat", "plats", "tema", "objekt", "status")
+LISTOR = ("alias", "kopplat", "plats", "tema")
 LAS = threading.Lock()
 
 
@@ -45,7 +48,7 @@ def _lista(text):
 
 
 def tolka(id_, text):
-    p = {"id": id_, "namn": id_, "typ": TYPER[0], "alias": [], "kopplat": [], "objekt": "", "status": STATUS[0],
+    p = {"id": id_, "namn": id_, "typ": TYPER[0], **{k: [] for k in LISTOR}, "objekt": "", "status": STATUS[0],
          "text": "", "kallor": [], "anteckningar": []}
     del_, fri, huvud = "text", [], True
     for rad in text.replace("\r\n", "\n").split("\n"):
@@ -59,7 +62,7 @@ def tolka(id_, text):
                 fri.append(rad)
         elif huvud and (m := re.match(r"(\w+):\s*(.*)$", rad)) and m[1].lower() in FALT:
             k = m[1].lower()
-            p[k] = _lista(m[2]) if k in ("alias", "kopplat") else m[2].strip()
+            p[k] = _lista(m[2]) if k in LISTOR else m[2].strip()
         elif del_ == "kallor" and (m := re.match(r"\s*- (?:(\d{4}-\d\d-\d\d(?: \d\d:\d\d)?) \| )?(.+)", rad)):
             p["kallor"].append({"tid": m[1] or "", "text": m[2].strip()})
         elif del_ == "anteckningar" and (m := re.match(r"(\s*)- (?:\[([ xX])\] )?(?:(\S[^|]*?) (\d{4}-\d\d-\d\d) \| )?(.+)", rad)):
@@ -119,8 +122,7 @@ def _stada(p):
         raise ValueError("Uppslaget behöver ett namn")
     return {"namn": namn, "typ": p["typ"] if p["typ"] in TYPER else TYPER[0],
             "status": p["status"] if p["status"] in STATUS else STATUS[0],
-            "alias": [_rad(x, 60).replace(",", " ") for x in p["alias"]], "objekt": _rad(p["objekt"], 60),
-            "kopplat": [_rad(x, 60).replace(",", " ") for x in p["kopplat"]],
+            **{k: [ord_ for x in p[k] if (ord_ := _rad(x, 60).replace(",", " "))] for k in LISTOR}, "objekt": _rad(p["objekt"], 60),
             # Rubriker och fältnamn i fritexten skulle annars läsas som något annat nästa gång.
             "text": re.sub(r"^(#+) ", r" \1 ", re.sub(rf"\A({'|'.join(FALT)}):", r"\1 :", str(p["text"]).strip(), flags=re.I), flags=re.M)[:20000],
             "kallor": [{"tid": str(k.get("tid", ""))[:16], "text": _rad(k["text"], 600)} for k in p["kallor"] if _rad(k["text"])],
@@ -131,7 +133,6 @@ def _stada(p):
 
 def spara(p, rev=None):
     """rev är versionen som webbläsaren utgick från. Har filen ändrats sedan dess sparas inget."""
-    ny = _stada(p)
     with LAS:
         MAPP.mkdir(parents=True, exist_ok=True)
         id_ = p.get("id")
@@ -141,8 +142,10 @@ def spara(p, rev=None):
                 raise ValueError("Uppslaget finns inte längre")
             if (nu := _las(fil))["rev"] != rev:
                 return {"konflikt": nu}
+            ny = _stada({**nu, **p})   # ett fält som inte skickas med behåller sitt värde
             _undan(fil)
         else:
+            ny = _stada({**tolka("", ""), **p})
             fil = MAPP / f"{_id(ny['namn'])}.md"
         tmp = fil.with_suffix(".tmp")
         tmp.write_text(skriv(ny), encoding="utf-8", newline="\n")

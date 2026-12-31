@@ -186,3 +186,5 @@ mark{background:#ffe27a;color:inherit}
 #byggfraga[open]{display:flex;flex-direction:column;gap:10px;width:min(560px,92vw);background:#f6f4ef}
 #byggfraga p{margin:0}
 #byggfraga textarea{width:100%}
+.uppslagsfilter{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.uppslagsfilter select{min-width:0}
