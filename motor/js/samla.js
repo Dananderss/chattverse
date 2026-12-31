@@ -83,19 +83,19 @@ class Bunt extends THREE.BatchedMesh {
 }
 
 // ---------------------------------------------------------------- former
-// Slår ihop delar till en geometri. En del är { geo, start, antal, matris, farg, egna }.
+// Slår ihop delar till en geometri. En del är { geo, start, antal, matris, farg, egna, smuts }. Smuts är hörnfärger som mörkar delens färg.
 function slaIhop(delar, medUv, medFarg) {
   let nh = 0, ni = 0; for (const d of delar) { d.hornen = new Map(); const ix = d.geo.index; for (let i = d.start; i < d.start + d.antal; i++) { const h = ix ? ix.getX(i) : i; if (!d.hornen.has(h)) d.hornen.set(h, nh++); } ni += d.antal; }
   const pos = new Float32Array(nh * 3), nor = new Int16Array(nh * 4), uv = medUv && new Float32Array(nh * 2), farg = medFarg && new Uint16Array(nh * 4), egna = medFarg && new Uint16Array(nh * 4), index = new Uint32Array(ni);
   let k = 0;
   for (const d of delar) {
-    const { position: p, normal: n, uv: u } = d.geo.attributes, ix = d.geo.index; N.getNormalMatrix(d.matris);
+    const { position: p, normal: n, uv: u, color: c } = d.geo.attributes, ix = d.geo.index; N.getNormalMatrix(d.matris);
     const f = medFarg && [d.farg.r, d.farg.g, d.farg.b, d.alpha].map(x => Math.round(Math.min(1, x) * 65535)), e = medFarg && d.egna.map(x => Math.round(Math.min(1, Math.max(0, x)) * 65535));
     for (const [fran, till] of d.hornen) {
       V.fromBufferAttribute(p, fran).applyMatrix4(d.matris).toArray(pos, till * 3);
       V.fromBufferAttribute(n, fran).applyNormalMatrix(N); nor[till * 4] = Math.round(V.x * 32767); nor[till * 4 + 1] = Math.round(V.y * 32767); nor[till * 4 + 2] = Math.round(V.z * 32767);
       if (medUv && u) { uv[till * 2] = u.getX(fran); uv[till * 2 + 1] = u.getY(fran); }
-      if (medFarg) { farg.set(f, till * 4); egna.set(e, till * 4); }
+      if (medFarg) { farg.set(f, till * 4); if (d.smuts && c) { farg[till * 4] *= c.getX(fran); farg[till * 4 + 1] *= c.getY(fran); farg[till * 4 + 2] *= c.getZ(fran); } egna.set(e, till * 4); }
     }
     for (let i = d.start; i < d.start + d.antal; i++) index[k++] = d.hornen.get(ix ? ix.getX(i) : i);
     delete d.hornen;
@@ -167,10 +167,11 @@ export class Samlare {
 
   sort(m, kastar, tar) {
     const mat = this.varld.material, slut = `|${+kastar}${+tar}`;
-    if (Array.isArray(m) || m.vertexColors || m.side !== THREE.FrontSide) return null;
+    if (Array.isArray(m) || m.side !== THREE.FrontSide) return null;
     if (mat.fonster.has(m)) return { nyckel: `m${m.uuid}${slut}`, material: () => m };
     if (m.isMeshLambertMaterial) return { nyckel: `matt|${m.map?.uuid ?? ''}${slut}`, farg: true, uv: !!m.map, material: () => new THREE.MeshLambertMaterial({ map: m.map, vertexColors: true }) };
     if (mat.blanka.has(m)) return { nyckel: `${m.transparent ? 'glas' : 'blank'}|${m.map?.uuid ?? ''}${slut}`, farg: true, uv: !!m.map, material: () => delatMaterial(this.varld, m.map, m.transparent ? 0.5 : 1) };
+    if (m.vertexColors) return null;
     return { nyckel: `m${m.uuid}${slut}`, material: () => m };   // till exempel en modell med en egen bild i filen
   }
 
@@ -188,7 +189,7 @@ export class Samlare {
       const matris = new THREE.Matrix4().multiplyMatrices(tillbaka, x.matrixWorld), alla = x.geometry.index?.count ?? x.geometry.attributes.position.count;
       const nr = filen && x.parent === grund ? grund.children.indexOf(x) : -1, egenFarg = nr >= 0 && filen[nr]?.mat.name === 'Farg' && !!sorter[0].farg;
       for (const [i, s] of (material.length > 1 ? x.geometry.groups : [{ start: 0, count: alla, materialIndex: 0 }]).entries()) {
-        const m = material[s.materialIndex], del = { geo: x.geometry, start: s.start, antal: s.count, matris, farg: m.color, alpha: m.opacity,
+        const m = material[s.materialIndex], del = { geo: x.geometry, start: s.start, antal: s.count, matris, smuts: m.vertexColors, farg: m.color, alpha: m.opacity,
           egna: [m.roughness ?? 1, m.metalness ?? 0, (m.emissive?.getHex() ? m.emissiveIntensity : 0) / GLOD, m.userData.spegling ?? 0] };
         const b = lagg(sorter[s.materialIndex], egenFarg, del); if (lys) b.lyser = m;
       }
