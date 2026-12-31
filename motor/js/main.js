@@ -20,6 +20,7 @@ import { Liv } from './liv.js';
 import { Andra, Gastruta, byggfraga } from './gast.js';
 import { Samlare } from './samla.js';
 import { Vader } from './vader.js';
+import { Pek } from './pek.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
 let toastTid;
@@ -47,7 +48,7 @@ const jag = new Jag({ scen, kamera, duk, varld, spelare, jag: await hamta('/api/
 // Gästen ser samma värld, men får bara bygga när Dan har sagt ja.
 let igang = false;
 const arkiv = new Arkiv(), farBygga = () => !jag.gast || jag.bygg;
-const andra = new Andra({ scen, varld, spelare, jag, vidBygg: far => { if (far === jag.bygg) return; jag.bygg = far; $('tabrad').hidden = !far; sagTill(far ? 'Du får bygga nu. Tryck Tab.' : 'Bygget är stängt för gäster.', 5000); if (!far && spelare.flyger) byggLage(false); } });
+const andra = new Andra({ scen, varld, spelare, jag, vidBygg: far => { if (far === jag.bygg) return; jag.bygg = far; $('tabrad').hidden = !far; sagTill(far ? pek.pa ? 'Du får bygga nu, men det kräver tangentbord och mus.' : 'Du får bygga nu. Tryck Tab.' : 'Bygget är stängt för gäster.', 5000); if (!far && spelare.flyger) byggLage(false); } });
 document.body.classList.toggle('gast', !!jag.gast); maklare.gast = varld.gast = jag.gast;
 if (jag.gast) { $('tabrad').hidden = !jag.bygg; $('gastnot').hidden = false; $('gastnot').textContent = `Välkommen, ${jag.namn}. Det du skriver till Mäklaren sparas på Dans dator, och Dan kan läsa det.`; } else new Gastruta(varld);
 $('kartknapp').hidden = !varld.rev.karta; $('kartknapp').onclick = () => open('/karta.html', 'karta');
@@ -55,6 +56,7 @@ $('arkivknapp').onclick = () => arkiv.visa();
 const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn }); $('uppslagknapp').onclick = () => uppslag.visa(); $('uppslagsrad').hidden = !!jag.gast;
 maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };
 
+const anvand = () => { if (igang && !spelare.flyger && !skriver() && !hissar.tryck() && !lappar.tryck() && !suggan.tryck()) dialog.tryck(); }, taMed = () => { if (igang && !spelare.flyger && !skriver()) suggan.taMed(); };
 const liv = new Liv({ scen, varld, spelare, dialog, bygg }); varld.liv = liv;
 const vader = new Vader({ scen, varld, himmel, spelare, kamera, dialog, liv });
 const hissar = new Hissar(varld, spelare); hissar.vidStang = maklare.vidStang;
@@ -63,7 +65,10 @@ const suggan = new Suggan({ scen, varld, spelare, liv, poster, farBygga }), lapp
 poster.vidBygg = karaktarer.vidBygg = () => { if (!spelare.flyger) byggLage(true); };
 karaktarer.vidGa = () => { if (spelare.flyger || !igang) byggLage(false); }; karaktarer.vidStang = maklare.vidStang;
 $('posterknapp').onclick = () => poster.visa(); $('karaktarsknapp').onclick = () => karaktarer.visa(); $('karaktarsrad').hidden = !!jag.gast;
-const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
+const pek = new Pek({ duk, kamera, rit, himmel, varld, spelare, dialog, gor: { E: anvand, T: taMed, Q: () => dialog.pausa() }, volym: { las: () => vader.egna.volym, satt: volym => vader.minns({ volym }) }, val: [
+  ['Mäklaren', () => maklare.oppna(true)], ['Läs och sök i chatten', () => arkiv.visa()], ['Encyklopedin', () => uppslag.visa(), !jag.gast], ['Karaktärer', () => karaktarer.visa(), !jag.gast],
+  ['Ändra din figur', () => jag.redigera(true)], ['Se dig själv bakifrån, av och på', () => { jag.tredje = !jag.tredje; }]] });
+const las = () => { if (pek.pa) return; const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = andra.igang = spelare.aktiv = true; $('start').hidden = true; las(); }
 function byggLage(pa) {
   if (pa && !farBygga()) return sagTill('Bara Dan kan bygga just nu.');
@@ -72,7 +77,7 @@ function byggLage(pa) {
 }
 new Byggpanel(bygg);   // efter gästkollen, så att panelen vet vem som bygger
 $('ga').onclick = () => {
-  gaIn(); if (!jag.fraga) return;
+  gaIn(); if (!jag.fraga || pek.pa) return;   // på pekskärm går det inte att bygga, så frågan väntar till en dator
   jag.fraga = false; byggfraga((far, val) => { if (far) andra.vidBygg(true); else if (val === 'egen') sagTill('Dan får se ditt svar.', 5000); });
 };
 $('stang').onclick = () => byggLage(false);
@@ -87,8 +92,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && igang) jag.tredje = !jag.tredje;
   if (e.code === 'Tab' && !(e.shiftKey && spelare.flyger)) { e.preventDefault(); byggLage(!spelare.flyger); }
   if (e.code === 'Space' && igang) e.preventDefault();
-  if (e.code === 'KeyE' && !e.repeat && igang && !spelare.flyger) { if (!hissar.tryck() && !lappar.tryck() && !suggan.tryck()) dialog.tryck(); }
-  if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && igang && !spelare.flyger) suggan.taMed();
+  if (e.code === 'KeyE' && !e.repeat) anvand();
+  if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey) taMed();
   if (e.code === 'KeyQ' && !e.repeat && igang) dialog.pausa();
 });
 
@@ -98,11 +103,12 @@ function steg(dt) {
   dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera(); const tips = hissar.tips || lappar.tips || suggan.tips; if (tips && !dialog.nu) $('tips').textContent = tips;
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
+  pek.uppdatera(dt, igang);
   samla.uppdatera(); rit.render(scen, kamera);
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
 uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); bygg.markera(id); bygg.flygTill(id); } };
-window.verse = { suggan, lappar, jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, vader, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
+window.verse = { pek, suggan, lappar, jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, vader, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
 const fraga = new URLSearchParams(location.search);
 if (fraga.get('uppslag') && !jag.gast) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
 if (fraga.has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar

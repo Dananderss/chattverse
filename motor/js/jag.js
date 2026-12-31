@@ -51,8 +51,8 @@ export class Jag {
     this.kropp = new Kropp(scen, varld, this.utseende); this.strale = new THREE.Raycaster();
     $('jagstang').onclick = () => this.redigera(false);
     $('jagvy').onclick = () => { this.huvud = !this.huvud; this.rita(); };
-    duk.addEventListener('pointerdown', e => { if (this.redigerar && e.button === 0) { e.stopImmediatePropagation(); this.drar = true; } }, true);
-    addEventListener('pointerup', () => { this.drar = false; }); addEventListener('pointermove', e => { if (this.drar) this.sida -= e.movementX * 0.01; });
+    duk.addEventListener('pointerdown', e => { if (this.redigerar && e.button === 0) { e.stopImmediatePropagation(); this.drar = true; this.dragx = e.clientX; } }, true);
+    addEventListener('pointerup', () => { this.drar = false; }); addEventListener('pointermove', e => { if (this.drar) { this.sida -= (e.clientX - this.dragx) * 0.01; this.dragx = e.clientX; } });
   }
   redigera(pa) {
     if (this.redigerar === pa) return;
