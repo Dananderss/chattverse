@@ -52,7 +52,7 @@ def _summa(fil):
 
 
 def alla():
-    """[{fil, nr, tid, kategori, text}], nyast först."""
+    """[{fil, nr, tid, kategori, text, utskrift}], nyast först."""
     reg, mapp = PRIVAT / "bildregister", PRIVAT / "chatt"
     kallor = [reg / n for n in ("register.csv", "rattelser.json", "tillagg.json", "svar.jsonl")]
     nyckel = (str(PRIVAT), *(f.stat().st_mtime_ns if f.is_file() else 0 for f in (*kallor, mapp)))
@@ -61,6 +61,8 @@ def alla():
             return _minne["lista"]
         rader, rattelser, tillagg, svar = _register(kallor[0]), _json(kallor[1]), _json(kallor[2]), _svar(kallor[3])
         filer = {f.name: f for f in mapp.iterdir() if f.suffix.lower() in SORTER} if mapp.is_dir() else {}
+        gruv = {n for n, r in rader.items() if "random print" in (r.get("print") or "").lower()}   # går först i Suggan
+        gruv |= {n for d in (rattelser, tillagg) for n, v in d.items() if "random print" in json.dumps(v, ensure_ascii=False).lower()}
         bort = _delete(rader, rattelser, tillagg)
         # Samma bild kan ha skickats flera gånger. Då är alla kopior borttagna.
         borta = [filer[n] for n in bort if n in filer]
@@ -72,7 +74,7 @@ def alla():
             nr, m = re.match(r"0*(\d+)-", namn), re.search(r"(\d{4}-\d\d-\d\d)(?:-| at | kl\. )(\d\d)[-.](\d\d)", namn)
             r, s = rader.get(namn, {}), svar.get(namn, {})
             ut.append({"fil": namn, "nr": int(nr[1]) if nr else 0, "tid": f"{m[1]} {m[2]}:{m[3]}" if m else "",
-                       "kategori": r.get("kategori") or s.get("kategori") or "",
+                       "utskrift": namn in gruv, "kategori": r.get("kategori") or s.get("kategori") or "",
                        "text": (r.get("beskrivning") or s.get("beskrivning") or "").strip()})
         ut.sort(key=lambda b: (b["tid"], b["nr"]), reverse=True)
         _minne.update(nyckel=nyckel, lista=ut)

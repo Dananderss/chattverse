@@ -28,6 +28,7 @@ import karta
 import lankar
 import medhjalpare
 import privatvarld
+import suggan
 import uppslag
 import vader
 
@@ -277,6 +278,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka_fil(PRIVAT / "bildregister" / "oversikt.html")
             elif m := re.fullmatch(r"/oversikt/mini/([^/\\:]+\.jpg)", vag):
                 self.skicka_fil(PRIVAT / "bildregister" / "mini" / m[1])
+            elif vag == "/api/suggan":
+                self.skicka(200, suggan.las())
             elif vag == "/api/ljud":
                 self.skicka(200, bilder.ljud())
             elif m := re.fullmatch(r"/ljud/([\wåäö-]+)/([\wåäö -]+\.(?:wav|ogg|opus|mp3|m4a))", vag, re.I):
@@ -354,6 +357,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.fraga(data, self.vem))
             elif self.path == "/api/sok":
                 self.skicka(200, medhjalpare.arkiv(str(data.get("text", "")), data.get("typ"), int(data.get("fran", 0))))
+            elif self.path == "/api/suggan":
+                self.skicka(200, suggan.gor(data["gor"]))
             elif self.path == "/api/narvaro":
                 self.skicka(200, gast.narvaro(self.vem, data, las_spelare(), self.gast))
             elif self.path == "/api/uppslag":

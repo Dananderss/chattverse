@@ -119,6 +119,13 @@ Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att
 till var för sig, och `/?uppslag=<id>` öppnar uppslaget inne i spelet. Länkarna fungerar bara på den egna datorn, så länge
 motorn eller kartans server är igång (`js/karaktarer.js`, `lankar.py`). Gäster når dem inte.
 
+## Storprintern och papper att läsa
+
+Ett objekt med fältet `apparat: "storprinter"` skriver ut slumpade bilder (E), och utskriften kan sättas upp som poster (T).
+Ibland strular den, och då får man be en figur ringa teknikern. Läget finns på servern, så alla som är inne ser samma sak
+(`suggan.py`, `js/suggan.js`). Bara bilder som står i `privat/bildregister/suggan-start.json` eller är märkta "random print
+på gruv" skrivs ut. Ett objekt med fältet `lapp` går att ta upp och läsa på nära håll (`js/lapp.js`).
+
 ## Encyklopedin
 
 Knappen "Encyklopedin" eller U. Uppslag om karaktärer, platser, föremål, händelser och uttryck, med källor ur chatten,
