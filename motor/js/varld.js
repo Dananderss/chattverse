@@ -4,6 +4,7 @@ import { tolka } from './replik.js';
 import { vinkel } from './vrede.js';
 import { Materialen } from './material.js';
 import { byggFigur } from './figur.js';
+import { Modeller } from './modell.js';
 
 export const TYPER = {
   hus:   { namn: 'Hus', storlek: [12, 5, 10], farg: '#b8b8b8', skylt: true },
@@ -16,6 +17,7 @@ export const TYPER = {
   armatur: { namn: 'Lysrör', storlek: [3, 0.8, 0.35], farg: '#2b2d31' },
   trad:  { namn: 'Träd', storlek: [3.5, 6, 3.5], farg: '#5f7d4a' },
   bank:  { namn: 'Bänk', storlek: [2.2, 0.9, 0.7], farg: '#7a5a3c' },
+  modell: { namn: 'Blender-objekt', storlek: [1, 1, 1], farg: '#b8b8b8', katalog: true },   // väljs i katalogen, se modell.js
 };
 export const FORMER = ['Låda', 'Cylinder', 'Klot', 'Kon', 'Bord', 'Stol', 'Trappa'];
 export const TANDNING = ['Alltid', 'När det är mörkt', 'Släckt'];
@@ -41,14 +43,15 @@ export class Varld {
     this.rot = new THREE.Group(); scen.add(this.rot);
     this.sagTill = sagTill;
     this.objekt = {}; this.grupper = new Map(); this.hinder = [];
-    this.texturer = new Map(); this.material = new Materialen(n => this.textur(n));
+    this.texturer = new Map(); this.material = new Materialen(n => this.textur(n)); this.modeller = new Modeller(this);
     this.historik = []; this.framtid = []; this.ko = []; this.skickar = false;
     this.media = {}; this.dialoger = {}; this.dialogtext = {};
     this.volym = {};   // vreden som spelaren har vridit på, gäller tills sidan laddas om
-    this.vidAndring = () => {};
+    this.vidAndring = () => {}; this.vidBygge = () => {};
   }
 
   async ladda() {
+    await this.modeller.ladda().catch(e => console.warn(e));   // utan katalogen visas objekten som röda lådor
     const [v, rev, ex] = await Promise.all([hamta('/api/varld'), hamta('/api/rev'), hamta('/api/exempel')]);
     this.data = v; this.rev = rev; this.media = ex.media; this.dialogtext = ex.dialoger; this.tolkaDialoger();
     for (const id in v.objekt) this.satt(id, v.objekt[id]);
@@ -337,6 +340,7 @@ const BYGG = {
     }
   },
   figur(g, o, id) { byggFigur(this, g, o, id); },
+  modell(g, o, id) { this.modeller.bygg(g, o, id); },
   // Pendlad armatur. Höjden räknas från rörens underkant till taket, resten är vajer.
   armatur(g, o, id) {
     const [b, h, d] = o.storlek, m = this.matAv(o), rad = d * 0.13;

@@ -11,6 +11,7 @@ texturer/ai-*.png, som också är undantagen (se texturer/.gitignore).
   godkann(id)         kopierar till texturer/ och ger texturens namn
   gor_om(id, text)    ny bild från samma önskemål, med en rättelse om man vill
   rata(id)            markerar posten som ratad, bilden ligger kvar
+  svara(id, val)      godkann, gor_om eller rata, för servern
   stang()             stänger ComfyUI om motorn startade det
 """
 
@@ -147,6 +148,14 @@ def gor_om(id_, rattelse=""):
     p = _las(id_)
     text = f"{p['onskan']}. Ändring: {rattelse}" if rattelse.strip() else p["onskan"]
     return bestall(text, p["sort"], p["objekt"], None if rattelse.strip() else p["prompt"])
+
+
+def svara(id_, val, text=""):
+    if val == "gor_om":
+        return gor_om(id_, text)
+    if val not in ("godkann", "rata"):
+        raise ValueError("Okänt svar")
+    return godkann(id_) if val == "godkann" else rata(id_)
 
 
 # --------------------------------------------------------------------- jobbet

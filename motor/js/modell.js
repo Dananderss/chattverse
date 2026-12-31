@@ -20,7 +20,7 @@ function laggUt(geo) {
 }
 
 export class Modeller {
-  constructor(varld, mapp = '/objekt') { this.varld = varld; this.mapp = mapp; this.katalog = {}; this.filer = new Map(); this.material = new Map(); }
+  constructor(varld, mapp = '/objekt') { this.varld = varld; this.mapp = mapp; this.katalog = {}; this.filer = new Map(); this.klara = new Map(); this.material = new Map(); }
 
   async ladda() {
     const svar = await fetch(`${this.mapp}/objekt.json`);
@@ -31,6 +31,9 @@ export class Modeller {
   // Ett nytt objekt till "Lägg till".
   mall(modell) { const k = this.katalog[modell]; return { typ: 'modell', modell, namn: k.namn, kategori: k.kategori, storlek: [...k.storlek], farg: k.farg }; }
 
+  // Hur blank objektets egen färg är från början, för reglaget i redigeraren.
+  grov(modell) { const m = this.klara.get(modell)?.find(d => d.mat.name === 'Farg'); return m ? Math.round(m.mat.roughness * 100) / 100 : 1; }
+
   hamta(modell) {
     if (!this.filer.has(modell)) {
       const fil = new GLTFLoader().loadAsync(`${this.mapp}/${encodeURIComponent(modell)}.glb`).then(({ scene }) => {
@@ -40,9 +43,10 @@ export class Modeller {
           if (!m.isMesh) return;
           const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
           if (!m.material.name.startsWith('Bild')) laggUt(geo);
+          else { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }   // glb räknar uppifrån, motorns texturer nerifrån
           delar.push({ geo, mat: m.material });
         });
-        return delar;
+        this.klara.set(modell, delar); return delar;
       });
       fil.catch(() => this.filer.delete(modell));   // så att det går att försöka igen
       this.filer.set(modell, fil);
@@ -63,17 +67,21 @@ export class Modeller {
 
   bygg(g, o, id) {
     const k = this.katalog[o.modell];
-    if (!k) { this.varld.lada(g, id, this.varld.mat('#c0392b'), o.storlek || [1, 1, 1], [0, 0, 0]); return Promise.resolve(); }   // saknas i katalogen
+    if (!k) { this.varld.lada(g, id, this.varld.mat('#c0392b'), o.storlek || [1, 1, 1], [0, 0, 0]); return; }   // saknas i katalogen
     const skala = k.storlek.map((s, i) => (o.storlek?.[i] ?? s) / s), [a, b, c] = skala;
     for (const [bredd, hojd, djup, x, y, z] of k.hinder ?? [[...k.storlek, 0, 0, 0]])
       this.varld.hindra(g, id, [bredd * a, hojd * b, djup * c], [x * a, y * b, z * c]);
-    return this.hamta(o.modell).then(delar => {
+    const satt = delar => {
       const grupp = new THREE.Group(); grupp.scale.set(a, b, c);
       for (const d of delar) {
         const m = new THREE.Mesh(d.geo, this.materialFor(o, d.mat));
         m.castShadow = !m.material.transparent; m.receiveShadow = true; grupp.add(m);
       }
       g.add(grupp); g.updateMatrixWorld(true);
-    });
+    };
+    if (this.klara.has(o.modell)) return satt(this.klara.get(o.modell));
+    // Första gången hämtas filen. Har objektet hunnit byggas om sedan dess visas inte det här.
+    this.hamta(o.modell).then(delar => { if (this.varld.grupper.get(id) === g) { satt(delar); this.varld.vidBygge(id); } })
+      .catch(() => this.varld.sagTill(`${k.namn} gick inte att hämta`));
   }
 }

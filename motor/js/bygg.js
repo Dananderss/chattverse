@@ -26,6 +26,7 @@ export class Bygg {
     $('manusknapp').onclick = () => this.manus.visa(varld.objekt[this.id]?.dialog);
     g.addEventListener('dragging-changed', e => { varld.pausad = e.value; if (!e.value) this.slappt(); });
     g.addEventListener('objectChange', () => this.ramen());
+    varld.vidBygge = id => { if (id === this.id) { this.ramen(); this.falt(varld.objekt[id]); } };
     varld.vidAndring = () => { this.lista(); this.stegen(); if (this.id && !varld.objekt[this.id]) this.markera(null); else this.markera(this.id); };
 
     duk.addEventListener('pointerdown', e => { if (this.pa && e.button === 0 && !g.axis && !this.maklare?.taTag(e)) this.klick(e); });
@@ -36,7 +37,8 @@ export class Bygg {
     document.querySelectorAll('[data-lage]').forEach(k => k.onclick = () => this.lage(k.dataset.lage));
     $('rutnat').onchange = () => this.rutnat();
     $('angra').onclick = () => this.angra(-1); $('gorom').onclick = () => this.angra(1);
-    for (const [typ, t] of Object.entries(TYPER)) $('nya').append(el('button', { textContent: t.namn, onclick: () => this.ny(typ) }));
+    for (const [typ, t] of Object.entries(TYPER)) if (!t.katalog) $('nya').append(el('button', { textContent: t.namn, onclick: () => this.ny(typ) }));
+    this.katalogen();
     $('sok').oninput = () => this.lista(true);
     $('sok').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('sok').blur(); $('lista').querySelector('button')?.click(); } if (e.key === 'Escape') { $('sok').value = ''; $('sok').blur(); this.lista(true); } };
     // En knapp som man just klickat på ska inte tryckas igen av mellanslag, som flyger uppåt.
@@ -126,7 +128,7 @@ export class Bygg {
     const t = this.under(e), o = t && this.varld.objekt[t.id], id = t?.id, plats = t && t.punkt.toArray().map(x => avrunda(x)), forraId = this.id, forra = forraId && this.varld.objekt[forraId];
     const har = [forra && !forra.last && forraId !== id && plats && [`Flytta hit ${forra.namn}`, '', () => { this.andra({ pos: plats }, forraId); this.markera(forraId); }],
       plats && ['Hämta hit Mäklaren', '', () => { this.maklare.oppna(true); this.maklare.placera(e); }],
-      ...(plats ? [{ knappar: Object.entries(TYPER).map(([typ, t]) => [`+ ${t.namn}`, '', () => this.ny(typ, plats)]) }] : [])];
+      ...(plats ? [{ knappar: Object.entries(TYPER).filter(([, t]) => !t.katalog).map(([typ, t]) => [`+ ${t.namn}`, '', () => this.ny(typ, plats)]) }] : [])];
     const allmant = [['Ångra', 'Ctrl+Z', () => this.angra(-1), !this.varld.historik.length], ['Gör om', 'Ctrl+Shift+Z', () => this.angra(1), !this.varld.framtid.length]];
     if (o && !o.last) {
       if (id !== this.id) this.markera(id);
@@ -209,12 +211,20 @@ export class Bygg {
     if (id === this.id) this.markera(id);
   }
   nyttId(typ) { let n = 1; while (this.varld.objekt[`${typ}-${n}`]) n++; return `${typ}-${n}`; }
-  ny(typ, plats = null) {
-    const t = TYPER[typ], id = this.nyttId(typ);
+  // Objekten från Blender, med bild och i samma kategorier som listan.
+  katalogen() {
+    const m = this.varld.modeller, grupper = Object.groupBy(Object.entries(m.katalog), ([, k]) => k.kategori);
+    $('modeller').replaceChildren(...Object.keys(grupper).sort((a, b) => a.localeCompare(b, 'sv')).map(k => el('details', {}, el('summary', {}, k, el('small', { textContent: grupper[k].length })),
+      el('div', { className: 'katalog' }, ...grupper[k].map(([modell, x]) => el('button', { type: 'button', title: `Lägg till ${x.namn}`, onclick: () => this.ny('modell', null, m.mall(modell)) },
+        el('img', { src: `/objekt/bilder/${encodeURIComponent(modell)}.png`, loading: 'lazy', alt: '' }), x.namn))))));
+  }
+  ny(typ, plats = null, mall = null) {
+    const t = mall ?? TYPER[typ], id = this.nyttId(mall?.modell ?? typ);
     const r = this.kamera.getWorldDirection(new THREE.Vector3()), k = this.kamera.position, avst = Math.max(8, Math.max(...t.storlek) * 1.6);
     const m = r.y < -0.08 ? Math.min(60, k.y / -r.y) : avst, runt = x => Math.round(x * 2) / 2;
     r.multiplyScalar(Math.max(m, avst));
     const o = { typ, namn: `${t.namn} ${id.split('-').pop()}`, pos: [runt(k.x + r.x), 0, runt(k.z + r.z)], rot: 0, storlek: [...t.storlek], farg: t.farg };
+    if (mall) Object.assign(o, { modell: mall.modell, kategori: mall.kategori });
     if (plats) o.pos = [...plats]; else o.pos[1] = avrunda(this.ytaUnder(o.pos[0], o.pos[2], k.y) ?? 0);
     if (typ === 'armatur') {   // hängs i taket om det finns ett
       const tak = new THREE.Raycaster(new THREE.Vector3(o.pos[0], o.pos[1] + 1, o.pos[2]), new THREE.Vector3(0, 1, 0)).intersectObject(this.varld.rot, true)[0]?.point.y ?? o.pos[1] + 3.5;
@@ -225,7 +235,7 @@ export class Bygg {
   }
   kopiera() {
     const o = this.varld.objekt[this.id]; if (!o) return;
-    const id = this.nyttId(o.typ), ny = structuredClone(o); delete ny.last;
+    const id = this.nyttId(o.modell ?? o.typ), ny = structuredClone(o); delete ny.last;
     ny.pos[0] = avrunda(ny.pos[0] + Math.max(1, Math.min(o.storlek[0], 20)));
     this.varld.andra([{ id, efter: ny }]); this.markera(id);
   }
@@ -294,6 +304,8 @@ export class Bygg {
     if (o.typ === 'block') barn.push(avsnitt('Form', true, rad('Form', val('form', FORMER)),
       el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.duk, onchange: e => satt('duk', e.target.checked ? '#f4f1ea' : null) }), 'Duk'), ...(o.duk ? [farg('duk', '#f4f1ea')] : [])),
       ...(o.duk ? [rad('Dukens mönster', val('duktextur', texturer, 'Inget'))] : [])));
+    const bilder = o.typ === 'modell' ? this.varld.modeller.katalog[o.modell]?.bilder ?? [] : [];
+    if (bilder.length) barn.push(avsnitt(bilder.length > 1 ? 'Bilder' : 'Bild', true, ...bilder.map(b => rad(b, val(`bilder.${b}`, texturer, 'Ingen')))));
     if (o.typ === 'armatur') barn.push(avsnitt('Ljus', true, rad('Tänd', val('tand', TANDNING)), rad('Ljusfärg', farg('ljusfarg', '#fff1d6')), reglage('Styrka', 'ljusstyrka', 5, 10)));
     if (o.typ === 'skarm') {
       barn.push(rad('Visar', val('media', Object.keys(this.varld.media), 'Inget')));
@@ -307,13 +319,13 @@ export class Bygg {
       el('button', { type: 'button', textContent: 'Redigera dialogen', onclick: () => this.manus.visa(o.dialog) }));
     else if (o.typ === 'skarm') barn.push(rad('Ramens färg', farg('farg', '#3a3a3a')));
     else barn.push(avsnitt(o.typ === 'figur' ? 'Tygets material' : 'Material', o.typ !== 'figur', ...(o.typ === 'figur' ? [] : [rad('Färg', farg('farg', '#b8b8b8')), rad('Textur', val('textur', texturer, 'Ingen'))]), rad('Förval', forval()),
-      reglage('Roughness', 'roughness', 1), reglage('Metallic', 'metallic', 0), reglage('Opacitet', 'alpha', 1), reglage('Emission', 'emission', 0, 5)));
+      reglage('Roughness', 'roughness', o.typ === 'modell' ? this.varld.modeller.grov(o.modell) : 1), reglage('Metallic', 'metallic', 0), reglage('Opacitet', 'alpha', 1), reglage('Emission', 'emission', 0, 5)));
     if (o.typ === 'hus') barn.push(avsnitt('Fönster', true, rad('Glasets färg', farg('fonster.farg', FONSTER.farg)), rad('Förval', forval('fonster')), reglage('Opacitet', 'fonster.alpha', FONSTER.alpha), reglage('Roughness', 'fonster.roughness', FONSTER.roughness), reglage('Metallic', 'fonster.metallic', FONSTER.metallic)));
 
     const kat = el('input', { value: o.kategori ?? '', placeholder: kategori({ ...o, kategori: '' }, id), onchange: e => satt('kategori', e.target.value.trim()) }); kat.setAttribute('list', 'kategorier');
     $('kategorier').replaceChildren(...[...new Set(Object.entries(this.varld.objekt).map(([i, x]) => kategori(x, i)))].map(k => el('option', { value: k })));
     barn.push(avsnitt('Skylt och kategori', false, kryss('skylt', 'Skylt med namnet'), ...(o.skylt ? [rad('Typsnitt', val('typsnitt', TYPSNITT)), rad('Textfärg', farg('skyltfarg', '#ffffff')), rad('Skyltfärg', farg('skyltbakgrund', '#26282c'))] : []),
-      rad('Kategori', kat), rad('Typ', el('span', { textContent: TYPER[o.typ]?.namn || o.typ })), kryss('last', 'Låst, går inte att klicka på')));
+      rad('Kategori', kat), rad('Typ', el('span', { textContent: (o.modell && this.varld.modeller.katalog[o.modell]?.namn) || TYPER[o.typ]?.namn || o.typ })), kryss('last', 'Låst, går inte att klicka på')));
     const onskan = el('textarea', { rows: 1, placeholder: 'Till exempel: ge bordet en vas', ariaLabel: 'Önskemål till Claude om objektet', value: this.onskan[id] ?? '', oninput: e => { this.onskan[id] = e.target.value; } });
     barn.push(avsnitt('Önskemål till Claude', false, onskan, el('button', { type: 'button', textContent: 'Spara i loggen', onclick: async () => {
       const t = onskan.value.trim(); if (!t) return onskan.focus();

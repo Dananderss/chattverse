@@ -84,6 +84,25 @@ Motorn fungerar även utan: `python server.py --utan-gemma`. En annan modell vä
 
 Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att ändra i, och `bilder`.
 
+## Objekt från Blender
+
+Under "Lägg till" ligger de färdiga objekten med bild, sorterade i kategorier. De flyttas, vrids och färgas som
+allt annat. Tavlor, fotokollaget och datorn har avsnittet "Bild", där du väljer en textur till ramen. Hur nya
+objekt byggs står i `objekt/LÄSMIG.md`.
+
+## Skapa texturer
+
+Markera något, öppna Mäklaren och välj "Skapa". Skriv vad du vill ha, på svenska. Gemma skriver beställningen och
+ComfyUI ritar på din egen dator. Det tar ungefär en minut, och under tiden kan Mäklaren inte svara.
+
+- "Prova i världen" visar bilden på objektet utan att spara något.
+- "Godkänn och sätt på" sparar den som textur. Ctrl+Z tar bort den från objektet igen.
+- "Gör om" ritar en ny. Skriv gärna vad som ska ändras.
+
+Kräver ComfyUI Desktop, som inte behöver vara öppet. Allt sparas i `../privat/skapat`, och godkända texturer i
+`texturer/ai-*.png`. Inget av det följer med till GitHub, så den som hämtar koden därifrån ser ytan utan textur.
+Bara Dan kan beställa, inte gästen.
+
 ## Volym
 
 Skärmar med video har ett vrede från 0 till 10. I byggläget ställer du in grundvärdet, som sparas i

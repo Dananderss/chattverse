@@ -2,7 +2,8 @@
 
   blender --background --factory-startup --python bygg_objekt.py -- [--bilder MAPP] [--blend MAPP] [namn ...]
 
-Utan namn byggs alla. Varje objekt blir en glb, och objekt.json får namn, kategori, storlek och hinder.
+Utan namn byggs alla. Varje objekt blir en glb och en liten bild till "Lägg till", och objekt.json får
+namn, kategori, storlek och hinder. --bilder sparar större bilder någon annanstans i stället.
 Måtten är i meter. Framsidan pekar mot -Y i Blender, vilket blir +Z i motorn. Botten ligger på noll.
 Material som börjar på "Bild" kan få en egen bild i motorn. "Farg" följer objektets färg.
 """
@@ -492,7 +493,7 @@ def rensa():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def fota(o, fil):
+def fota(o, fil, bredd):
     s = bpy.context.scene
     lo = [min((o.matrix_world @ Vector(c))[i] for c in o.bound_box) for i in range(3)]
     hi = [max((o.matrix_world @ Vector(c))[i] for c in o.bound_box) for i in range(3)]
@@ -519,7 +520,7 @@ def fota(o, fil):
     s.render.engine = "CYCLES"
     s.cycles.device, s.cycles.samples, s.cycles.use_denoising = "CPU", 20, True
     s.view_settings.view_transform = "Standard"
-    s.render.resolution_x, s.render.resolution_y = 560, 460
+    s.render.resolution_x, s.render.resolution_y = bredd, bredd * 5 // 6
     s.render.filepath = str(fil)
     bpy.ops.render.render(write_still=True)
 
@@ -552,8 +553,7 @@ def bygg(namn, bilder, blend):
             "bilder": sorted((m.name for m in o.data.materials if m.name.startswith("Bild")), key=lambda n: int(n[5:] or 0)), "hinder": hinder}
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=str(Path(blend) / f"{namn}.blend"), copy=True)
-    if bilder:
-        fota(o, Path(bilder) / f"{namn}.png")
+    fota(o, Path(bilder or UT / "bilder") / f"{namn}.png", 560 if bilder else 240)
     print("BYGGT", namn, storlek, sum(len(p.vertices) - 2 for p in o.data.polygons), "trianglar", flush=True)
     return info
 

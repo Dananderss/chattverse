@@ -148,4 +148,18 @@ mark{background:#ffe27a;color:inherit}
 #gast p{margin:0}
 #gastdetaljer{display:flex;flex-direction:column;gap:8px}
 #gastsamtal{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding-top:8px}
-.gast :is(#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag]){display:none}
+#modeller{margin-top:7px}
+#modeller summary{cursor:pointer;padding:4px 2px;font-weight:600}
+#modeller small{margin-left:7px;color:#5b5b60;font-weight:400}
+.katalog{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:3px 0 7px}
+.katalog button{padding:0 0 5px;overflow:hidden;font-size:12px;line-height:1.25}
+.katalog img{display:block;width:100%;aspect-ratio:6/5;object-fit:cover;margin-bottom:4px;background:#d8d6d0}
+#maklare [data-flik]{white-space:nowrap;padding-inline:6px}
+#mskapa{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+#skapaform{display:flex;flex-direction:column;gap:7px}
+#skapaform select{flex:1;width:auto}
+#skapakort{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px}
+#skapakort .kort{flex:none}
+.upprepad{aspect-ratio:1;max-height:270px;background-size:50% 50%;border-radius:4px}
+.upprepad.hel{background-size:100% 100%}
+.gast :is(#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag],[data-flik=skapa]){display:none}

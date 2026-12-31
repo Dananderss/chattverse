@@ -53,7 +53,7 @@
     </div>
   <div class="rad verktyg"><button id="angra" title="Ctrl+Z">Ångra</button><button id="gorom" title="Ctrl+Shift+Z eller Ctrl+Y">Gör om</button></div>
   <form id="valt" hidden></form>
-  <fieldset><legend>Lägg till</legend><div id="nya"></div></fieldset>
+  <fieldset><legend>Lägg till</legend><div id="nya"></div><div id="modeller"></div></fieldset>
   <fieldset><legend>Hitta objekt</legend><input id="sok" type="search" placeholder="Sök på namn" aria-label="Sök objekt"><div id="lista"></div></fieldset>
   <datalist id="kategorier"></datalist>
   <fieldset><legend>Klockan</legend>
@@ -67,18 +67,27 @@
 
 <aside id="maklare" hidden>
   <header><b>Mäklaren</b><span><button id="mhamta">Kom hit</button> <button id="mstang" title="M">Stäng</button></span></header>
-  <div class="rad verktyg"><button data-flik="samtal">Samtal</button><button data-flik="forslag">Förslag</button><button data-flik="minne">Minne</button></div>
+  <div class="rad verktyg"><button data-flik="samtal">Samtal</button><button data-flik="forslag">Förslag</button><button data-flik="skapa">Skapa</button><button data-flik="minne">Minne</button></div>
   <div id="msamtal" aria-live="polite"></div>
   <div id="mlista" hidden>
     <label>Visa <select id="mfilter"><option value="vantar">Väntar på svar</option><option value="godkant">Godkänt</option><option value="ja_och">Ja, och</option><option value="nej_men">Nej, men</option><option value="kanske">Kanske senare</option><option value="ratat">Ratat</option><option value="dan">Till Claude</option><option value="alla">Alla</option></select></label>
     <div id="mkort"></div>
+  </div>
+  <div id="mskapa" hidden>
+    <form id="skapaform">
+      <span id="skapagaller" class="svag"></span>
+      <textarea id="skapatext" rows="2" placeholder="Till exempel: mörkgrön tapet med guldrankor" aria-label="Vad ska ritas?"></textarea>
+      <div class="rad"><select id="skapasort" aria-label="Sort"><option value="textur">Sömlös textur</option><option value="bild">Bild till en tavla</option></select><button id="skapaknapp" class="pa">Skapa</button></div>
+    </form>
+    <p id="skapastatus" class="svag" role="status"></p>
+    <div id="skapakort"></div>
   </div>
   <div id="mminne" hidden>
     <textarea id="minnestext" aria-label="Mäklarens minne"></textarea>
     <div class="rad"><span id="minnesstatus" class="svag" role="status"></span><button id="minnesspara">Spara</button></div>
   </div>
   <p id="mstatus" class="svag" role="status"></p>
-  <div class="rad"><button id="mforslag">Föreslå något</button><button id="mfoto" title="P">Ta en bild</button></div>
+  <div class="rad" id="mknappar"><button id="mforslag">Föreslå något</button><button id="mfoto" title="P">Ta en bild</button></div>
   <form id="mform">
     <span id="mgaller" class="svag" hidden></span>
     <textarea id="mtext" rows="2" placeholder="Fråga om chatten eller bygget" aria-label="Skriv till Mäklaren"></textarea>

@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import comfy
 import gast
 import medhjalpare
 
@@ -37,7 +38,7 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
         ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
         ".webp": "image/webp", ".mp4": "video/mp4", ".opus": "audio/ogg", ".ogg": "audio/ogg",
         ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".glb": "model/gltf-binary"}
-OPPNA = {"index.html", "stil.css", "js", "lib", "texturer"}
+OPPNA = {"index.html", "stil.css", "js", "lib", "texturer", "objekt"}
 LAS = threading.Lock()
 GASTBOK = gast.Gastbok(PRIVAT / "gast.json", lambda: medhjalpare.vannen())
 
@@ -245,6 +246,10 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.avsnitt(int(vag[13:])))
             elif vag == "/api/gast":
                 self.skicka(200, gastlage())
+            elif vag == "/api/skapat":
+                self.skicka(200, {"status": comfy.status, "poster": comfy.lista()[:60]})
+            elif m := re.fullmatch(r"/api/skapat/(S\d{3,6})\.png", vag):
+                self.skicka_fil(comfy.MAPP / f"{m[1]}.png")
             elif vag.startswith(("/media/chatt/", "/media/bilder/")):
                 mapp, namn = vag.split("/", 3)[2:]
                 fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER}[mapp] / Path(namn).name
@@ -305,6 +310,10 @@ class Svar(BaseHTTPRequestHandler):
             elif self.path == "/api/glom":
                 medhjalpare.glom(lambda rad: rad == data["rad"], self.vem)
                 self.skicka(200, {"ok": True})
+            elif self.path == "/api/skapa":
+                self.skicka(200, comfy.bestall(data["text"], data.get("sort", "textur"), data.get("objekt")))
+            elif self.path == "/api/skapat":
+                self.skicka(200, comfy.svara(data["id"], data["val"], str(data.get("text", ""))))
             elif self.path == "/api/till-claude":
                 self.skicka(200, medhjalpare.till_claude(
                     str(data["text"]), None if self.gast else data.get("bild"), data.get("lage"), self.vem))
@@ -419,4 +428,5 @@ if __name__ == "__main__":
         pass
     finally:
         gast.stang_av()
+        comfy.stang()
         medhjalpare.stang()

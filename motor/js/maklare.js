@@ -4,6 +4,7 @@ import { hamta } from './varld.js';
 import { HUMOR } from './replik.js';
 import { skriver } from './spelare.js';
 import { rader as chattrader } from './arkiv.js';
+import { Skapa, BILDORD } from './skapa.js';
 
 const $ = id => document.getElementById(id);
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
@@ -33,7 +34,7 @@ export class Maklare {
       if (e.code === 'KeyM') { e.preventDefault(); this.oppna(!this.oppen); }
       if (e.code === 'KeyP' && bygg.pa && !this.gast) { e.preventDefault(); this.foto.ta(); }
     });
-    this.flik('samtal'); this.hamtaPoster();
+    this.skapa = new Skapa(this); this.flik('samtal'); this.hamtaPoster();
   }
 
   get ovantade() { return this.poster.filter(p => !p.svar.length && !avSpelare(p)); }
@@ -62,7 +63,7 @@ export class Maklare {
   // Körs när byggläget slås på eller av. Finns obesvarade frågor dyker Mäklaren upp en gång per besök.
   async byggLage(pa) {
     if (!pa) { this.oppna(false); return; }
-    await this.hamtaPoster();
+    await this.hamtaPoster(); if (!this.gast) this.skapa.hamta();
     if (this.bygg.pa && this.ovantade.length && !this.harHalsat) {
       this.harHalsat = true; this.oppna(true); this.flik('forslag');
       this.sag(`Välkommen åter. ${this.ovantade.length === 1 ? 'Ett ärende' : `${this.ovantade.length} ärenden`} väntar på ditt utlåtande.`, 'glad');
@@ -78,6 +79,8 @@ export class Maklare {
   flik(f) {
     document.querySelectorAll('[data-flik]').forEach(b => b.classList.toggle('pa', b.dataset.flik === f));
     $('msamtal').hidden = f !== 'samtal'; $('mlista').hidden = f !== 'forslag'; $('mminne').hidden = f !== 'minne';
+    $('mskapa').hidden = f !== 'skapa'; $('mform').hidden = $('mknappar').hidden = $('mstatus').hidden = f === 'skapa';
+    if (f === 'skapa') this.skapa.hamta();
   }
   // Ställer Mäklaren på marken framför kameran, vänd mot Dan.
   stallHar() {
@@ -118,7 +121,7 @@ export class Maklare {
     const k = this.kamera.position; this.star = true;
     this.figur.position.copy(p); this.figur.rotation.y = Math.atan2(k.x - p.x, k.z - p.z); this.figur.updateMatrixWorld(true);
   }
-  galler() { const o = this.varld.objekt[this.bygg.id]; $('mgaller').hidden = !o; $('mgaller').textContent = o ? `Markerat: ${o.namn}` : ''; }
+  galler() { const o = this.varld.objekt[this.bygg.id]; $('mgaller').hidden = !o; $('mgaller').textContent = o ? `Markerat: ${o.namn}` : ''; this.skapa?.galler(); }
   sag(text, humor = 'lugn') {
     const p = this.figur.localToWorld(new THREE.Vector3(0, 1.4, 0)), avst = p.distanceTo(this.kamera.position); p.project(this.kamera);
     if (!this.star && (p.z > 1 || Math.abs(p.x) > 0.45 || Math.abs(p.y) > 0.9 || avst > 45)) this.stallHar();   // syns han inte får han komma fram
@@ -152,6 +155,9 @@ export class Maklare {
       if (r.onskemal) {
         const p = r.onskemal, rad = el('p', { className: 'svag', textContent: `Sparat till Claude som ${p.id}${p.objekt ? `, om ${p.objekt.namn}` : ''}: ${p.rubrik} ` });
         rad.append(el('button', { textContent: 'Ta tillbaka', onclick: async e => { e.target.disabled = true; try { await hamta('/api/svar', { id: p.id, val: 'tillbaka' }); rad.textContent = `${p.id} är tillbakadraget.`; this.hamtaPoster(); } catch (f) { e.target.disabled = false; this.varld.sagTill(f.message, 6000); } } }));
+        if (!this.gast && BILDORD.test(text)) rad.append(' ', el('button', { textContent: 'Skapa bilden själv', title: 'Mäklaren ritar den med ComfyUI', onclick: async e => {
+          e.target.disabled = true; if (!await this.skapa.bestall(text, 'textur', p.objekt)) { e.target.disabled = false; return; }
+          try { await hamta('/api/svar', { id: p.id, val: 'tillbaka' }); rad.textContent = `Mäklaren ritar. ${p.id} är tillbakadraget.`; } catch (f) { this.varld.sagTill(f.message, 6000); } } }));
         ruta.append(rad);
       }
       if (r.post) { this.poster.push(r.post); ruta.append(this.kort(r.post)); this.ritaLista(); }
