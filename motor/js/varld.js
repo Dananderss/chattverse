@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { tolka } from './replik.js';
 import { vinkel } from './vrede.js';
+import { Materialen } from './material.js';
+import { byggFigur } from './figur.js';
 
 export const TYPER = {
   hus:   { namn: 'Hus', storlek: [12, 5, 10], farg: '#b8b8b8', skylt: true },
@@ -11,18 +13,20 @@ export const TYPER = {
   figur: { namn: 'Figur', storlek: [1, 1.8, 1], farg: '#4b6a9b' },
   scen:  { namn: 'Scen', storlek: [6, 0.1, 6], farg: '#ffd23f' },
   lykta: { namn: 'Lykta', storlek: [0.3, 4.8, 0.3], farg: '#33363b' },
+  armatur: { namn: 'Lysrör', storlek: [3, 0.8, 0.35], farg: '#2b2d31' },
   trad:  { namn: 'Träd', storlek: [3.5, 6, 3.5], farg: '#5f7d4a' },
   bank:  { namn: 'Bänk', storlek: [2.2, 0.9, 0.7], farg: '#7a5a3c' },
 };
+export const FORMER = ['Låda', 'Cylinder', 'Klot', 'Kon', 'Bord', 'Stol', 'Trappa'];
+export const TANDNING = ['Alltid', 'När det är mörkt', 'Släckt'];
 export const TYPSNITT = ['Arial', 'Arial Black', 'Comic Sans MS', 'Courier New', 'Georgia', 'Impact',
   'Segoe Script', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
 const METER_PER_TEXTUR = 2;
 const lika = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const kopia = o => o == null ? null : structuredClone(o);
 
-export const ljus = {   // delas av alla lyktor och fönster, styrs av himlen
+export const ljus = {   // förlagan för lyktornas glas, styrkan sätts av himlen
   lampa: new THREE.MeshStandardMaterial({ color: '#fff3d0', emissive: '#ffcf7a', emissiveIntensity: 0 }),
-  fonster: new THREE.MeshStandardMaterial({ color: '#5a6c7c', emissive: '#ffc873', emissiveIntensity: 0, roughness: 0.3 }),
 };
 
 export async function hamta(url, data) {
@@ -37,7 +41,7 @@ export class Varld {
     this.rot = new THREE.Group(); scen.add(this.rot);
     this.sagTill = sagTill;
     this.objekt = {}; this.grupper = new Map(); this.hinder = [];
-    this.texturer = new Map(); this.material = new Map();
+    this.texturer = new Map(); this.material = new Materialen(n => this.textur(n));
     this.historik = []; this.framtid = []; this.ko = []; this.skickar = false;
     this.media = {}; this.dialoger = {}; this.dialogtext = {};
     this.volym = {};   // vreden som spelaren har vridit på, gäller tills sidan laddas om
@@ -143,12 +147,8 @@ export class Varld {
     bild.onload = () => { t.dispose(); t.image = bild; t.needsUpdate = true; };
     bild.src = `/texturer/${encodeURIComponent(namn)}.png?v=${version}`;
   }
-  mat(farg, textur) {
-    const nyckel = `${farg}|${textur || ''}`;
-    if (!this.material.has(nyckel)) this.material.set(nyckel, new THREE.MeshLambertMaterial({
-      color: farg, map: textur ? this.textur(textur) : null }));
-    return this.material.get(nyckel);
-  }
+  mat(farg, textur) { return this.material.hamta(farg, textur); }
+  matAv(o) { return this.material.hamta(o.farg || '#b8b8b8', o.textur, o); }   // med objektets egna egenskaper
 
   // ----------------------------------------------------------------- objekt
   satt(id, o) {
@@ -175,6 +175,12 @@ export class Varld {
     g.updateMatrixWorld(true);
   }
 
+  // Bygger om objektet med ändrade värden utan att spara. Används medan man drar i ett reglage.
+  prova(id, bit) {
+    const o = this.objekt[id]; if (!o || o.typ === 'skarm') return;
+    this.satt(id, { ...o, ...bit }); this.objekt[id] = o;
+  }
+
   // En figur som inte hör till världsfilen och som man inte krockar med.
   losFigur(o) {
     const g = new THREE.Group(); BYGG.figur.call(this, g, o, 'los');
@@ -182,22 +188,39 @@ export class Varld {
   }
 
   // En låda med botten i y. Är den fast går den inte att gå igenom.
-  lada(g, id, material, [b, h, d], [x, y, z], fast = true) {
+  // uv flyttar texturen, så att mönstret går ihop när en vägg är delad i flera bitar.
+  lada(g, id, material, [b, h, d], [x, y, z], fast = true, uv0 = null) {
     const geo = new THREE.BoxGeometry(b, h, d), uv = geo.attributes.uv;
     const matt = [[d, h], [d, h], [b, d], [b, d], [b, h], [b, h]];
     for (let i = 0; i < 24; i++) {
       const [u, v] = matt[i >> 2];
-      uv.setXY(i, uv.getX(i) * u / METER_PER_TEXTUR, uv.getY(i) * v / METER_PER_TEXTUR);
+      const bak = i >> 2 === 5;
+      uv.setXY(i, (uv.getX(i) * u + (uv0 ? (bak ? uv0[2] - uv0[0] - b : uv0[0]) : 0)) / METER_PER_TEXTUR, (uv.getY(i) * v + (uv0 ? uv0[1] : 0)) / METER_PER_TEXTUR);
     }
     const m = new THREE.Mesh(geo, material);
     m.position.set(x, y + h / 2, z); m.castShadow = h > 0.2; m.receiveShadow = true;
     g.add(m);
-    if (fast) {
-      const r = g.rotation.y;
-      this.hinder.push({ id, x, z, hx: b / 2, hz: d / 2, y0: g.position.y + y, y1: g.position.y + y + h,
-        gx: g.position.x, gz: g.position.z, cos: Math.cos(r), sin: Math.sin(r), r2: (Math.hypot(b, d) / 2 + Math.hypot(x, z) + 1) ** 2 });
-    }
+    if (fast) this.hindra(g, id, [b, h, d], [x, y, z]);
     return m;
+  }
+  hindra(g, id, [b, h, d], [x, y, z]) {   // det man krockar med
+    const r = g.rotation.y;
+    this.hinder.push({ id, x, z, hx: b / 2, hz: d / 2, y0: g.position.y + y, y1: g.position.y + y + h,
+      gx: g.position.x, gz: g.position.z, cos: Math.cos(r), sin: Math.sin(r), r2: (Math.hypot(b, d) / 2 + Math.hypot(x, z) + 1) ** 2 });
+  }
+  rund(g, id, material, form, [b, h, d]) {
+    const geo = form === 'Klot' ? new THREE.SphereGeometry(0.5, 32, 20) : new THREE.CylinderGeometry(form === 'Kon' ? 0 : 0.5, 0.5, 1, 40), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(Math.PI * (b + d) / 2 / METER_PER_TEXTUR)), uv.getY(i) * h / METER_PER_TEXTUR);
+    const m = new THREE.Mesh(geo, material); m.scale.set(b, h, d); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; g.add(m);
+    this.hindra(g, id, form === 'Cylinder' ? [b * 0.9, h, d * 0.9] : [b * 0.7, h, d * 0.7], [0, 0, 0]);
+  }
+  // En bit vägg med ett riktigt hål för fönstret, så att man ser in när glaset är genomskinligt.
+  vaggMedFonster(g, id, m, bredd, h, t, x, z, glas) {
+    const fb = Math.min(3, bredd * 0.55), fh = Math.min(1.5, h * 0.3), y0 = Math.min(1.7, h * 0.4) - fh / 2, kant = (bredd - fb) / 2, v = x - bredd / 2;
+    const bit = (b, hh, dx, y) => this.lada(g, id, m, [b, hh, t], [v + dx + b / 2, y, z], false, [dx, y, bredd]);
+    bit(bredd, y0, 0, 0); bit(bredd, h - y0 - fh, 0, y0 + fh); bit(kant, fh, 0, y0); bit(kant, fh, kant + fb, y0);
+    this.hindra(g, id, [bredd, h, t], [x, 0, z]);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(fb, fh, glas.transparent ? 0.05 : t + 0.06), glas); f.position.set(x, y0 + fh / 2, z); g.add(f);
   }
 
   // Ett runt vrede på en liten stolpe vid skärmens högra sida.
@@ -244,29 +267,38 @@ export class Varld {
 }
 
 const BYGG = {
-  block(g, o, id) { this.lada(g, id, this.mat(o.farg, o.textur), o.storlek, [0, 0, 0]); },
-  yta(g, o, id) { this.lada(g, id, this.mat(o.farg, o.textur), o.storlek, [0, 0, 0]); },
+  block(g, o, id) {
+    const [b, h, d] = o.storlek, m = this.matAv(o), f = o.form || 'Låda';
+    if (['Cylinder', 'Klot', 'Kon'].includes(f)) this.rund(g, id, m, f, o.storlek);
+    else if (f === 'Bord' || f === 'Stol') {
+      const sits = f === 'Bord' ? h : h * 0.5, skiva = Math.min(0.08, h * 0.15), ben = Math.min(0.1, b * 0.12, d * 0.12);
+      this.lada(g, id, m, [b, skiva, d], [0, sits - skiva, 0]);
+      for (const x of [-1, 1]) for (const z of [-1, 1]) this.lada(g, id, m, [ben, sits - skiva, ben], [x * (b - ben) / 2, 0, z * (d - ben) / 2]);
+      if (f === 'Stol') this.lada(g, id, m, [b, h * 0.5, ben], [0, sits, -(d - ben) / 2]);
+    } else if (f === 'Trappa') {
+      const n = Math.max(1, Math.ceil(h / 0.25));
+      for (let i = 0; i < n; i++) this.lada(g, id, m, [b, h * (i + 1) / n, d / n], [0, 0, d / 2 - d / n * (i + 0.5)]);
+    } else this.lada(g, id, m, o.storlek, [0, 0, 0]);
+    if (o.duk) { const ner = Math.min(0.3, h * 0.35); this.lada(g, id, this.mat(o.duk, o.duktextur), [b + 0.05, ner + 0.012, d + 0.05], [0, h - ner, 0], false); }
+  },
+  yta(g, o, id) { this.lada(g, id, this.matAv(o), o.storlek, [0, 0, 0]); },
   hus(g, o, id) {
-    const [b, h, d] = o.storlek, t = 0.3, m = this.mat(o.farg, o.textur), golv = this.mat('#8d877c'), tak = this.mat('#5c5a58');
+    const [b, h, d] = o.storlek, t = 0.3, m = this.matAv(o), glas = this.material.glasruta(o.fonster), golv = this.mat('#8d877c'), tak = this.mat('#5c5a58');
     const db = Math.min(2.4, b * 0.5), dh = Math.min(2.6, h * 0.8), sida = (b - db) / 2;
     this.lada(g, id, golv, [b, 0.1, d], [0, 0, 0]);
     this.lada(g, id, m, [b, h, t], [0, 0, -d / 2 + t / 2]);
     for (const s of [-1, 1]) {
       this.lada(g, id, m, [t, h, d - 2 * t], [s * (b - t) / 2, 0, 0]);
-      this.lada(g, id, m, [sida, h, t], [s * (db + sida) / 2, 0, d / 2 - t / 2]);
-      if (sida > 2.2) {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(Math.min(3, sida * 0.55), Math.min(1.5, h * 0.3), t + 0.06), ljus.fonster);
-        f.position.set(s * (db + sida) / 2, Math.min(1.7, h * 0.4), d / 2 - t / 2);
-        g.add(f);
-      }
+      if (sida > 2.2) this.vaggMedFonster(g, id, m, sida, h, t, s * (db + sida) / 2, d / 2 - t / 2, glas);
+      else this.lada(g, id, m, [sida, h, t], [s * (db + sida) / 2, 0, d / 2 - t / 2]);
     }
     this.lada(g, id, m, [db, h - dh, t], [0, dh, d / 2 - t / 2]);
     this.lada(g, id, tak, [b + 0.4, 0.25, d + 0.4], [0, h, 0]);
   },
   lykta(g, o, id) {
     const [b, h] = o.storlek;
-    this.lada(g, id, this.mat(o.farg), [b * 0.5, h, b * 0.5], [0, 0, 0]);
-    this.lada(g, id, this.mat(o.farg), [b * 0.4, 0.1, 1.3], [0, h - 0.1, 0.6], false);
+    this.lada(g, id, this.matAv(o), [b * 0.5, h, b * 0.5], [0, 0, 0]);
+    this.lada(g, id, this.matAv(o), [b * 0.4, 0.1, 1.3], [0, h - 0.1, 0.6], false);
     const k = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.6), ljus.lampa);
     k.material = ljus.lampa.clone(); k.userData.egen = true;   // egen, så att varje lykta kan flimra för sig
     k.position.set(0, h - 0.2, 1.1); k.name = 'lampa'; g.add(k); g.userData.lampa = k;
@@ -274,11 +306,11 @@ const BYGG = {
   trad(g, o, id) {
     const [b, h, d] = o.storlek;
     this.lada(g, id, this.mat('#6b5440'), [b * 0.12, h * 0.4, b * 0.12], [0, 0, 0]);
-    this.lada(g, id, this.mat(o.farg, o.textur), [b, h * 0.45, d], [0, h * 0.3, 0], false);
-    this.lada(g, id, this.mat(o.farg, o.textur), [b * 0.6, h * 0.25, d * 0.6], [0, h * 0.75, 0], false);
+    this.lada(g, id, this.matAv(o), [b, h * 0.45, d], [0, h * 0.3, 0], false);
+    this.lada(g, id, this.matAv(o), [b * 0.6, h * 0.25, d * 0.6], [0, h * 0.75, 0], false);
   },
   bank(g, o, id) {
-    const [b, h, d] = o.storlek, m = this.mat(o.farg, o.textur);
+    const [b, h, d] = o.storlek, m = this.matAv(o);
     this.lada(g, id, m, [b, h * 0.5, d], [0, 0, 0]);
     this.lada(g, id, m, [b, h * 0.5, d * 0.15], [0, h * 0.5, -d * 0.42]);
   },
@@ -304,20 +336,19 @@ const BYGG = {
       this.vrede(g, o, id);
     }
   },
-  figur(g, o, id) {
-    const [b, h] = o.storlek, m = this.mat(o.farg, o.textur), hud = this.mat('#e3c4a4'), mork = this.mat('#33363f');
-    for (const s of [-1, 1]) this.lada(g, id, mork, [b * 0.2, h * 0.3, b * 0.22], [s * b * 0.13, 0, 0], false);
-    this.lada(g, id, m, [b * 0.55, h * 0.36, b * 0.34], [0, h * 0.3, 0]);
-    for (const s of [-1, 1]) this.lada(g, id, m, [b * 0.14, h * 0.32, b * 0.2], [s * b * 0.36, h * 0.32, 0], false);
-    // Huvudet är klippt vid munnen, så att överdelen kan röra sig när figuren pratar.
-    this.lada(g, id, hud, [b * 0.44, h * 0.1, b * 0.4], [0, h * 0.67, 0], false);
-    const topp = new THREE.Group(); topp.name = 'huvud'; topp.position.y = h * 0.775; g.add(topp);
-    const lada = (mat, bb, hh, dd, x, y, z) => {
-      const q = new THREE.Mesh(new THREE.BoxGeometry(bb, hh, dd), mat); q.position.set(x, y + hh / 2, z); q.castShadow = true; topp.add(q);
-    };
-    lada(hud, b * 0.44, h * 0.16, b * 0.4, 0, 0, 0);
-    lada(mork, b * 0.47, h * 0.06, b * 0.43, 0, h * 0.15, 0);
-    for (const s of [-1, 1]) lada(mork, b * 0.05, h * 0.03, 0.02, s * b * 0.1, h * 0.07, b * 0.2);
+  figur(g, o, id) { byggFigur(this, g, o, id); },
+  // Pendlad armatur. Höjden räknas från rörens underkant till taket, resten är vajer.
+  armatur(g, o, id) {
+    const [b, h, d] = o.storlek, m = this.matAv(o), rad = d * 0.13;
+    this.lada(g, id, m, [b, 0.06, d], [0, 0.09, 0], false);
+    for (const s of [-1, 1]) {
+      if (h > 0.2) this.lada(g, id, m, [0.015, h - 0.15, 0.015], [s * b * 0.42, 0.15, 0], false);
+      this.lada(g, id, m, [0.05, 0.09, d * 0.9], [s * (b / 2 - 0.025), 0, 0], false);
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, b - 0.1, 14), new THREE.MeshStandardMaterial({ color: '#fdfaf2', emissive: o.ljusfarg || '#fff1d6', emissiveIntensity: 0 }));
+      r.rotation.z = Math.PI / 2; r.position.set(0, 0.045, s * d * 0.24); r.userData.egen = true; r.name = 'ror'; g.add(r);
+    }
+    if (h > 0.2) this.lada(g, id, m, [b * 0.9, 0.03, 0.08], [0, h - 0.03, 0], false);
+    g.userData.ror = g.children.filter(x => x.name === 'ror');
   },
   scen(g, o) {   // syns bara i byggläget
     const r = Math.max(...o.storlek.slice(0, 1), o.storlek[2]) / 2;

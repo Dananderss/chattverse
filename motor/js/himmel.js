@@ -32,7 +32,7 @@ class Lampliv {
 }
 
 export class Himmel {
-  constructor(scen, varld) {
+  constructor(scen, varld, rit) {
     this.varld = varld; this.liv = new Map(); this.lugn = matchMedia('(prefers-reduced-motion: reduce)'); this.tid = 12; this.stopp = false;
     this.u = { topp: { value: new THREE.Color() }, horisont: { value: new THREE.Color() }, solRiktning: { value: new THREE.Vector3() }, natt: { value: 0 } };
     this.dom = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 20), new THREE.ShaderMaterial({
@@ -50,6 +50,7 @@ export class Himmel {
           #include <colorspace_fragment>
         }` }));
     this.dom.renderOrder = -1; scen.add(this.dom);
+    this.pmrem = new THREE.PMREMGenerator(rit); this.spegelscen = new THREE.Scene(); this.spegelscen.add(new THREE.Mesh(this.dom.geometry, this.dom.material)); this.speglad = null;
     this.himmelsljus = new THREE.HemisphereLight('#fff', '#8a8272', 1); scen.add(this.himmelsljus);
     this.sol = new THREE.DirectionalLight('#fff', 2); this.sol.castShadow = true;
     this.sol.shadow.mapSize.set(2048, 2048);
@@ -70,6 +71,15 @@ export class Himmel {
     const k = (t - 18) / 0.5;
     return Math.sin(t * 900) + Math.sin(t * 2170) > 1.4 - 3 * k ? k : k * 0.15;
   }
+
+  // Himlen som blanka ytor speglar. Görs om när klockan har gått några minuter.
+  spegla() {
+    if (this.speglad !== null && Math.abs(this.tid - this.speglad) < 0.12) return;
+    this.speglad = this.tid; const ny = this.pmrem.fromScene(this.spegelscen, 0, 1, 1000);
+    this.varld.material.nyOmgivning(ny.texture); this.spegelbild?.dispose(); this.spegelbild = ny;
+  }
+
+  armaturstyrka(o, natt) { return (o.ljusstyrka ?? 5) * (o.tand === 'Släckt' ? 0 : o.tand === 'När det är mörkt' ? natt : 1); }
 
   uppdatera(dt, kamera) {
     if (!this.stopp) this.tid = (this.tid + dt * 24 / ((this.varld.data.dygn_minuter || 24) * 60)) % 24;
@@ -95,19 +105,23 @@ export class Himmel {
       if (!this.liv.has(id)) this.liv.set(id, new Lampliv(id));
       const l = this.liv.get(id); l.nu = l.steg(dt, this.lugn.matches); g.userData.lampa.material.emissiveIntensity = styrka * 2.2 * l.nu;
     }
-    ljus.fonster.emissiveIntensity = styrka * 0.9;
+    for (const m of this.varld.material.fonster) m.emissiveIntensity = styrka * 0.9;
+    this.spegla();
+    for (const [id, g] of this.varld.grupper) if (g.userData.ror) { const s = this.armaturstyrka(this.varld.objekt[id], styrka); for (const r of g.userData.ror) r.material.emissiveIntensity = Math.min(1.6, 0.3 * s); }
     if ((this.nasta -= dt) <= 0) {
       this.nasta = 0.25;
-      const p = new THREE.Vector3(), lista = [];
-      for (const [id, g] of this.varld.grupper) if (this.varld.objekt[id].typ === 'lykta' || this.varld.objekt[id].typ === 'hus') {
-        const o = this.varld.objekt[id];   // hus har en lampa i taket
+      const p = new THREE.Vector3(), lista = [], armaturer = [...this.varld.grupper].filter(([, g]) => g.userData.ror);
+      for (const [id, g] of this.varld.grupper) if (this.varld.objekt[id].typ === 'lykta' || this.varld.objekt[id].typ === 'hus' || g.userData.ror) {
+        const o = this.varld.objekt[id];   // hus har en lampa i taket, tills man sätter upp en egen armatur
+        if (o.typ === 'hus' && armaturer.some(([, a]) => { const l = g.worldToLocal(a.position.clone()); return Math.abs(l.x) < o.storlek[0] / 2 && Math.abs(l.z) < o.storlek[2] / 2 && l.y > 0 && l.y < o.storlek[1]; })) continue;
+        if (g.userData.ror) { lista.push([o.tand === 'Släckt' ? Infinity : g.position.distanceToSquared(kamera.position), g.position.clone(), 5, id, o.ljusfarg || '#fff1d6']); continue; }
         if (o.typ === 'hus') p.set(o.pos[0], o.pos[1] + o.storlek[1] - 0.8, o.pos[2]);
         else g.getObjectByName('lampa').getWorldPosition(p);
         lista.push([p.distanceToSquared(kamera.position), p.clone(), o.typ === 'hus' ? 40 : 85, id]);
       }
       lista.sort((x, y) => x[0] - y[0]);
-      this.lampor.forEach((l, n) => { l.userData.pa = !!lista[n]; if (lista[n]) { l.userData.max = lista[n][2]; l.userData.id = lista[n][3]; l.position.copy(lista[n][1]).y -= 0.3; } });
+      this.lampor.forEach((l, n) => { l.userData.pa = !!lista[n]; if (lista[n]) { l.userData.max = lista[n][2]; l.userData.id = lista[n][3]; l.color.set(lista[n][4] || '#ffc983'); l.position.copy(lista[n][1]).y -= 0.3; } });
     }
-    for (const l of this.lampor) l.intensity = l.userData.pa ? styrka * l.userData.max * (this.liv.get(l.userData.id)?.nu ?? 1) : 0;
+    for (const l of this.lampor) { const o = this.varld.objekt[l.userData.id]; l.intensity = !l.userData.pa || !o ? 0 : o.typ === 'armatur' ? l.userData.max * this.armaturstyrka(o, styrka) : styrka * l.userData.max * (this.liv.get(l.userData.id)?.nu ?? 1); }
   }
 }

@@ -1,7 +1,9 @@
 // Byggläget: markera, flytta, vrida, ändra storlek och namn, lägga till och ta bort.
 import * as THREE from 'three';
 import { TransformControls } from '../lib/TransformControls.js';
-import { TYPER, TYPSNITT } from './varld.js';
+import { TYPER, TYPSNITT, FORMER, TANDNING } from './varld.js';
+import { FONSTER, FORVAL, STANDARD } from './material.js';
+import { BYXOR, FRISYRER, HAR, HUD, TILLBEHOR } from './figur.js';
 import { vrede } from './vrede.js';
 import { tal } from './falt.js';
 import { kategori } from './kategori.js';
@@ -18,14 +20,14 @@ export class Bygg {
     const g = this.grepp = new TransformControls(kamera, duk);
     this.hjalp = g.getHelper(); scen.add(this.hjalp);
     g.setColors('#ff3653', '#2c8fff', '#8adb00', '#ffff40');   // som i Blender: X röd, Y grön, Z blå och uppåt
-    this.modal = new Modal(this); this.oppna = new Set();
+    this.modal = new Modal(this); this.oppna = new Set(); this.avsnitt = {}; this.onskan = {};
     this.ram = new THREE.Box3Helper(new THREE.Box3(), '#ffb300'); this.ram.visible = false; scen.add(this.ram);
     $('manusknapp').onclick = () => this.manus.visa(varld.objekt[this.id]?.dialog);
     g.addEventListener('dragging-changed', e => { varld.pausad = e.value; if (!e.value) this.slappt(); });
     g.addEventListener('objectChange', () => this.ramen());
     varld.vidAndring = () => { this.lista(); this.stegen(); if (this.id && !varld.objekt[this.id]) this.markera(null); else this.markera(this.id); };
 
-    duk.addEventListener('pointerdown', e => { if (this.pa && e.button === 0 && !g.axis) this.klick(e); });
+    duk.addEventListener('pointerdown', e => { if (this.pa && e.button === 0 && !g.axis && !this.maklare?.taTag(e)) this.klick(e); });
     document.querySelectorAll('[data-lage]').forEach(k => k.onclick = () => this.lage(k.dataset.lage));
     $('rutnat').onchange = () => this.rutnat();
     $('angra').onclick = () => this.angra(-1); $('gorom').onclick = () => this.angra(1);
@@ -100,7 +102,6 @@ export class Bygg {
   }
   klick(e) {
     document.activeElement?.blur();
-    if (this.maklare?.oppen && this.straleFran(e).intersectObject(this.maklare.figur, true).length) return $('mtext').focus({ preventScroll: true });
     for (const t of this.straleFran(e).intersectObject(this.varld.rot, true)) {
       let x = t.object; while (x && !x.userData.id) x = x.parent;
       if (x) return this.markera(this.varld.objekt[x.userData.id].last ? null : x.userData.id);
@@ -110,7 +111,7 @@ export class Bygg {
   markera(id) {
     this.id = id; const o = id && this.varld.objekt[id], g = id && this.varld.grupper.get(id);
     if (o && !o.last) this.grepp.attach(g); else this.grepp.detach();
-    this.ramen(); this.falt(o); this.markeraILista();
+    this.ramen(); this.falt(o); this.markeraILista(); this.maklare?.galler();
     this.varld.rot.traverse(x => { if (x.name === 'byggmarke') x.visible = this.pa; });
   }
   ramen() {
@@ -163,8 +164,12 @@ export class Bygg {
     r.multiplyScalar(Math.max(m, avst));
     const o = { typ, namn: `${t.namn} ${id.split('-').pop()}`, pos: [runt(k.x + r.x), 0, runt(k.z + r.z)], rot: 0, storlek: [...t.storlek], farg: t.farg };
     o.pos[1] = avrunda(this.ytaUnder(o.pos[0], o.pos[2], k.y) ?? 0);
+    if (typ === 'armatur') {   // hängs i taket om det finns ett
+      const tak = new THREE.Raycaster(new THREE.Vector3(o.pos[0], o.pos[1] + 1, o.pos[2]), new THREE.Vector3(0, 1, 0)).intersectObject(this.varld.rot, true)[0]?.point.y ?? o.pos[1] + 3.5;
+      o.pos[1] = avrunda(tak - o.storlek[1]);
+    }
     if (t.skylt) o.skylt = true;
-    this.varld.andra([{ id, efter: o }]); this.markera(id);
+    this.varld.andra([{ id, efter: o }]); this.markera(id); $('panel').scrollTop = 0;
   }
   kopiera() {
     const o = this.varld.objekt[this.id]; if (!o) return;
@@ -174,46 +179,87 @@ export class Bygg {
   }
   taBort() { const id = this.id; if (id && !this.varld.objekt[id].last) { this.markera(null); this.varld.andra([{ id, efter: null }]); this.varld.sagTill('Borttaget. Ctrl+Z ångrar.'); } }
 
+  // ------------------------------------------------------------ redigeraren för det markerade
   falt(o) {
     const f = $('valt'); f.hidden = !o; if (!o) return;
     f.onsubmit = e => { e.preventDefault(); document.activeElement.blur(); };
-    const rad = (text, e) => el('label', { className: e.className === 'tre' ? 'hog' : '' }, text, e);
-    const text = (k, typ = 'text') => el('input', { type: typ, value: o[k] ?? '', onchange: e => this.andra({ [k]: e.target.value }) });
-    const farg = (k, std) => el('input', { type: 'color', value: o[k] || std, onchange: e => this.andra({ [k]: e.target.value }) });
-    const val = (k, lista, tomt) => {
-      const alla = o[k] && !lista.includes(o[k]) ? [o[k], ...lista] : lista;
-      const s = el('select', { onchange: e => this.andra({ [k]: e.target.value }) }, ...(tomt ? [el('option', { value: '', textContent: tomt })] : []), ...alla.map(x => el('option', { value: x, textContent: x })));
-      s.value = o[k] || (tomt ? '' : lista[0]); return s;
+    const id = this.id, nu = () => this.varld.objekt[id];
+    // En punkt i nyckeln går in i ett underobjekt, till exempel fonster.alpha.
+    const las = k => k.split('.').reduce((a, d) => a?.[d], o);
+    const med = (k, v) => {
+      const [a, b] = k.split('.'); if (!b) return { [a]: v };
+      const u = { ...nu()[a] }; if (v === '' || v === false || v == null) delete u[b]; else u[b] = v;
+      return { [a]: Object.keys(u).length ? u : null };
     };
-    const kryss = (k, t) => el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o[k], onchange: e => this.andra({ [k]: e.target.checked }) }), t);
+    const satt = (k, v) => this.andra(med(k, v), id);
+    const rad = (text, e) => el('label', { className: e.className === 'tre' ? 'hog' : '' }, text, e);
+    const farg = (k, std) => el('input', { type: 'color', value: las(k) || std, onchange: e => satt(k, e.target.value) });
+    const val = (k, lista, tomt) => {
+      const v = las(k), alla = v && !lista.includes(v) ? [v, ...lista] : lista;
+      const s = el('select', { onchange: e => satt(k, e.target.value) }, ...(tomt ? [el('option', { value: '', textContent: tomt })] : []), ...alla.map(x => el('option', { value: x, textContent: x })));
+      s.value = v || (tomt ? '' : lista[0]); return s;
+    };
+    const kryss = (k, t) => el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!las(k), onchange: e => satt(k, e.target.checked) }), t);
+    const slut = () => { this.varld.pausad = false; };
     // Ordningen är Blenders: X, Y och Z, där Z är uppåt.
-    const dra = v => { this.varld.pausad = true; this.forhandsvisa(v); }, klar = v => { this.varld.pausad = false; this.andra(v); };
+    const dra = v => { this.varld.pausad = true; this.forhandsvisa(v); }, klar = v => { slut(); this.andra(v, id); };
     const tre = (k, namn, minst, tecken) => el('div', { className: 'tre' }, ...ORD.map((i, a) => {
-      const med = x => { const v = [...this.varld.objekt[this.id][k]]; v[i] = x * tecken[a]; return { [k]: v }; };
-      return tal({ varde: o[k][i] * tecken[a] || 0, namn: 'XYZ'[a], titel: namn[a], min: minst, vidDrag: x => dra(med(x)), vidKlar: x => klar(med(x)) });
+      const ny = x => { const v = [...nu()[k]]; v[i] = x * tecken[a]; return { [k]: v }; };
+      return tal({ varde: o[k][i] * tecken[a] || 0, namn: 'XYZ'[a], titel: namn[a], min: minst, vidDrag: x => dra(ny(x)), vidSlut: slut, vidKlar: x => klar(ny(x)) });
     }));
-    const barn = [rad('Namn', text('namn')), rad('Typ', el('span', { textContent: TYPER[o.typ]?.namn || o.typ })),
-      rad('Plats', tre('pos', ['Plats X', 'Plats Y', 'Höjd över marken, Z'], -500, TECKEN)), rad('Storlek', tre('storlek', ['Bredd, X', 'Djup, Y', 'Höjd, Z'], 0.05, [1, 1, 1])),
-      rad('Vridning', tal({ varde: o.rot || 0, titel: 'Vridning', min: -360, max: 360, jamnt: 15, dec: 1, enhet: '°', vidDrag: rot => dra({ rot }), vidKlar: rot => klar({ rot }) })),
-      rad('Färg', farg('farg', '#b8b8b8'))];
-    if (!['lykta', 'scen', 'skarm'].includes(o.typ)) barn.push(rad('Textur', val('textur', Object.keys(this.varld.rev.texturer), 'Ingen')));
+    const reglage = (namn, k, std, max = 1) => rad(namn, tal({ varde: las(k) ?? std, titel: namn, min: 0, max, jamnt: max / 10,
+      vidDrag: x => { this.varld.pausad = true; this.varld.prova(id, med(k, x)); this.fast(); }, vidSlut: slut, vidKlar: x => { slut(); satt(k, x === std ? null : x); } }));
+    // Avsnitten minns om de är öppna, även när man markerar något annat.
+    const avsnitt = (namn, oppet, ...barn) => {
+      this.avsnitt[namn] ??= oppet; const d = el('details', { open: this.avsnitt[namn] }, el('summary', { textContent: namn }), el('div', {}, ...barn)); d.ontoggle = () => { this.avsnitt[namn] = d.open; }; return d;
+    };
+    const forval = (k, std) => {
+      const s = el('select', { onchange: e => { const v = FORVAL[e.target.value]; if (!v) return; const u = k ? { ...nu()[k] } : {}; for (const n of Object.keys(STANDARD)) if (k) { delete u[n]; if (n in v) u[n] = v[n]; } else u[n] = v[n] ?? null; this.andra(k ? { [k]: u } : u, id); } },
+        el('option', { value: '', textContent: 'Välj' }), ...Object.keys(FORVAL).filter(n => !(k && n === 'Neon')).map(n => el('option', { value: n, textContent: n })));
+      return s;
+    };
+    const texturer = Object.keys(this.varld.rev.texturer);
+
+    const barn = [rad('Namn', el('input', { value: o.namn ?? '', onchange: e => { if (e.target.value.trim()) satt('namn', e.target.value.trim()); else e.target.value = o.namn; } })),
+      avsnitt('Placering', true, rad('Plats', tre('pos', ['Plats X', 'Plats Y', 'Höjd över marken, Z'], -500, TECKEN)), rad('Storlek', tre('storlek', ['Bredd, X', 'Djup, Y', 'Höjd, Z'], 0.05, [1, 1, 1])),
+        rad('Vridning', tal({ varde: o.rot || 0, titel: 'Vridning', min: -360, max: 360, jamnt: 15, dec: 1, enhet: '°', vidDrag: rot => dra({ rot }), vidSlut: slut, vidKlar: rot => klar({ rot }) })),
+        el('button', { type: 'button', textContent: 'Ställ på ytan under', title: 'End', disabled: !!o.last, onclick: () => this.pafot() }))];
+
+    if (o.typ === 'figur') barn.push(avsnitt('Figur', true, rad('Tröja', farg('farg', '#4b6a9b')), rad('Mönster', val('textur', texturer, 'Inget')), rad('Byxor', farg('byxfarg', BYXOR)), rad('Hud', farg('hud', HUD)),
+      rad('Frisyr', val('frisyr', FRISYRER)), rad('Hårfärg', farg('harfarg', HAR)),
+      ...Object.entries(TILLBEHOR).map(([k, [namn, std]]) => { const pa = !!o.tillbehor?.[k]; return el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: pa, onchange: e => satt(`tillbehor.${k}`, e.target.checked ? std : null) }), namn), ...(pa ? [farg(`tillbehor.${k}`, std)] : [])); })));
+    if (o.typ === 'block') barn.push(avsnitt('Form', true, rad('Form', val('form', FORMER)),
+      el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.duk, onchange: e => satt('duk', e.target.checked ? '#f4f1ea' : null) }), 'Duk'), ...(o.duk ? [farg('duk', '#f4f1ea')] : [])),
+      ...(o.duk ? [rad('Dukens mönster', val('duktextur', texturer, 'Inget'))] : [])));
+    if (o.typ === 'armatur') barn.push(avsnitt('Ljus', true, rad('Tänd', val('tand', TANDNING)), rad('Ljusfärg', farg('ljusfarg', '#fff1d6')), reglage('Styrka', 'ljusstyrka', 5, 10)));
     if (o.typ === 'skarm') {
       barn.push(rad('Visar', val('media', Object.keys(this.varld.media), 'Inget')));
       if (this.varld.media[o.media] === 'video') {
-        const id = this.id, d = this.dialog;
+        const d = this.dialog;
         barn.push(rad('Volym', vrede(o.volym ?? 7, v => { this.varld.volym[id] = v; this.varld.stallVrede(id, v); }, v => { delete this.varld.volym[id]; this.andra({ volym: v }, id); })),
           el('button', { type: 'button', textContent: d.lyssna === id ? 'Tysta' : 'Provlyssna', onclick: e => { d.lyssna = d.lyssna === id ? null : id; e.target.textContent = d.lyssna ? 'Tysta' : 'Provlyssna'; } }));
       }
     }
-    if (o.typ === 'scen') barn.push(rad('Dialog', val('dialog', Object.keys(this.varld.dialoger), 'Ingen')),
+    if (o.typ === 'scen') barn.push(rad('Dialog', val('dialog', Object.keys(this.varld.dialoger), 'Ingen')), rad('Färg', farg('farg', '#ffd23f')),
       el('button', { type: 'button', textContent: 'Redigera dialogen', onclick: () => this.manus.visa(o.dialog) }));
-    barn.push(kryss('skylt', 'Skylt med namnet'));
-    if (o.skylt) barn.push(rad('Typsnitt', val('typsnitt', TYPSNITT)), rad('Textfärg', farg('skyltfarg', '#ffffff')), rad('Skyltfärg', farg('skyltbakgrund', '#26282c')));
-    const kat = el('input', { value: o.kategori ?? '', placeholder: kategori({ ...o, kategori: '' }, this.id), onchange: e => this.andra({ kategori: e.target.value.trim() }) }); kat.setAttribute('list', 'kategorier');
+    else if (o.typ === 'skarm') barn.push(rad('Ramens färg', farg('farg', '#3a3a3a')));
+    else barn.push(avsnitt(o.typ === 'figur' ? 'Tygets material' : 'Material', o.typ !== 'figur', ...(o.typ === 'figur' ? [] : [rad('Färg', farg('farg', '#b8b8b8')), rad('Textur', val('textur', texturer, 'Ingen'))]), rad('Förval', forval()),
+      reglage('Roughness', 'roughness', 1), reglage('Metallic', 'metallic', 0), reglage('Opacitet', 'alpha', 1), reglage('Emission', 'emission', 0, 5)));
+    if (o.typ === 'hus') barn.push(avsnitt('Fönster', true, rad('Glasets färg', farg('fonster.farg', FONSTER.farg)), rad('Förval', forval('fonster')), reglage('Opacitet', 'fonster.alpha', FONSTER.alpha), reglage('Roughness', 'fonster.roughness', FONSTER.roughness), reglage('Metallic', 'fonster.metallic', FONSTER.metallic)));
+
+    const kat = el('input', { value: o.kategori ?? '', placeholder: kategori({ ...o, kategori: '' }, id), onchange: e => satt('kategori', e.target.value.trim()) }); kat.setAttribute('list', 'kategorier');
     $('kategorier').replaceChildren(...[...new Set(Object.entries(this.varld.objekt).map(([i, x]) => kategori(x, i)))].map(k => el('option', { value: k })));
-    barn.push(rad('Kategori', kat), kryss('last', 'Låst, går inte att klicka på'), el('button', { type: 'button', textContent: 'Ställ på ytan under', title: 'End', disabled: !!o.last, onclick: () => this.pafot() }),
-      el('div', { className: 'rad' }, el('button', { type: 'button', textContent: 'Kopiera', title: 'Ctrl+D', onclick: () => this.kopiera() }),
-        el('button', { type: 'button', textContent: 'Ta bort', title: 'Delete', disabled: !!o.last, onclick: () => this.taBort() })));
+    barn.push(avsnitt('Skylt och kategori', false, kryss('skylt', 'Skylt med namnet'), ...(o.skylt ? [rad('Typsnitt', val('typsnitt', TYPSNITT)), rad('Textfärg', farg('skyltfarg', '#ffffff')), rad('Skyltfärg', farg('skyltbakgrund', '#26282c'))] : []),
+      rad('Kategori', kat), rad('Typ', el('span', { textContent: TYPER[o.typ]?.namn || o.typ })), kryss('last', 'Låst, går inte att klicka på')));
+    const onskan = el('textarea', { rows: 1, placeholder: 'Till exempel: ge bordet en vas', ariaLabel: 'Önskemål till Claude om objektet', value: this.onskan[id] ?? '', oninput: e => { this.onskan[id] = e.target.value; } });
+    barn.push(avsnitt('Önskemål till Claude', false, onskan, el('button', { type: 'button', textContent: 'Spara i loggen', onclick: async () => {
+      const t = onskan.value.trim(); if (!t) return onskan.focus();
+      const p = await this.maklare.tillClaude(t, null, true); if (p) { delete this.onskan[id]; onskan.value = ''; this.varld.sagTill(`Sparat som ${p.id}. Claude läser loggen när du skriver i projekttråden.`, 5000); }
+    } })));
+    barn.push(el('div', { className: 'rad' }, el('button', { type: 'button', textContent: 'Kopiera', title: 'Ctrl+D', onclick: () => this.kopiera() }),
+      el('button', { type: 'button', textContent: 'Ta bort', title: 'Delete', disabled: !!o.last, onclick: () => this.taBort() })));
     f.replaceChildren(...barn);
   }
+  // Efter en ombyggnad är gruppen ny, så pilarna och ramen måste flyttas till den.
+  fast() { const o = this.varld.objekt[this.id]; if (o && !o.last) this.grepp.attach(this.varld.grupper.get(this.id)); this.ramen(); }
 }

@@ -190,6 +190,7 @@
     "lykta-torget-1": {"typ": "lykta", "namn": "Torgets lykta", "pos": [-9, 0.14, -9], "rot": 45, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"},
     "lykta-torget-2": {"typ": "lykta", "namn": "Torgets lykta", "pos": [9, 0.14, -9], "rot": -45, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"},
     "lykta-torget-3": {"typ": "lykta", "namn": "Torgets lykta", "pos": [-9, 0.14, 9], "rot": 135, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"},
-    "lykta-torget-4": {"typ": "lykta", "namn": "Torgets lykta", "pos": [9, 0.14, 9], "rot": -135, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"}
+    "lykta-torget-4": {"typ": "lykta", "namn": "Torgets lykta", "pos": [9, 0.14, 9], "rot": -135, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"},
+    "rest-armatur": {"typ": "armatur", "namn": "Lysrör", "pos": [-19, 3.6, -39], "rot": 0, "storlek": [6, 1.98, 0.4], "farg": "#2b2d31", "ljusfarg": "#fff1d6", "ljusstyrka": 5}
   }
 }

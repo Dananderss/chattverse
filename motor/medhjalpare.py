@@ -31,7 +31,7 @@ MAPP = PRIVAT / "medhjalpare"
 FORSLAG, LOGG, BILDER = MAPP / "forslag.json", MAPP / "LOGG.md", MAPP / "bilder"
 MODELL = os.environ.get("VERSE_MODELL", "gemma4:12b")
 SVAR = {"godkant": "Godkänt", "ja_och": "Ja, och", "nej_men": "Nej, men",
-        "kanske": "Kanske senare", "ratat": "Ratat", "last": "Läst"}
+        "kanske": "Kanske senare", "ratat": "Ratat", "last": "Läst", "tillbaka": "Tillbakadraget"}
 LAS = threading.Lock()
 UPPTAGEN = threading.Lock()
 status = {"lage": "startar", "text": "Startar Gemma"}
@@ -186,7 +186,9 @@ def _skriv(poster):
 
 
 def _logg(poster):
-    grupper = [("Meddelanden till Claude", lambda p: p["typ"] == "meddelande" and p["fran"] == "Dan"),
+    grupper = [("Meddelanden till Claude", lambda p: p["typ"] == "meddelande" and p["fran"] == "Dan" and not p["svar"] and not p.get("hanterat")),
+               ("Klara meddelanden", lambda p: p["typ"] == "meddelande" and p["fran"] == "Dan" and not p["svar"] and p.get("hanterat")),
+               ("Tillbakadraget", lambda p: p["typ"] == "meddelande" and p["fran"] == "Dan" and p["svar"]),
                ("Meddelanden från Claude", lambda p: p["typ"] == "meddelande" and p["fran"] == "Claude")]
     grupper += [(t, lambda p, k=k: p["typ"] == "forslag" and (p["svar"][-1]["val"] if p["svar"] else None) == k)
                 for t, k in (("Väntar på svar", None), ("Godkänt", "godkant"), ("Ja, och", "ja_och"),
@@ -201,6 +203,8 @@ def _logg(poster):
             ut += [f"### {p['id']} {p['rubrik']}", "",
                    f"{p['fran']}, {p['tid']}" + (f". Hanterat: {p['hanterat']}" if p.get("hanterat") else ""), "",
                    p["text"], ""]
+            if p.get("objekt"):
+                ut += [f"Gäller: {p['objekt']['namn']}, id `{p['objekt']['id']}`", ""]
             if p.get("varfor"):
                 ut += [f"Varför: {p['varfor']}", ""]
             if p.get("bild"):
@@ -245,7 +249,7 @@ def _bild(png):
 
 
 def till_claude(text, bild, lage):
-    namn = None
+    namn, lage = None, dict(lage or {})
     if bild:
         BILDER.mkdir(parents=True, exist_ok=True)
         namn = f"{time.strftime('%Y%m%d-%H%M%S')}-{random.randrange(1000):03}.png"
@@ -253,7 +257,7 @@ def till_claude(text, bild, lage):
     elif not text.strip():
         raise ValueError("Skriv något eller ta en bild först")
     rubrik = text.strip().split("\n")[0][:80] or "Bild från motorn"
-    return lagg_till("meddelande", "Dan", rubrik, text, bild=namn, lage=lage)
+    return lagg_till("meddelande", "Dan", rubrik, text, bild=namn, objekt=lage.pop("objekt", None), lage=lage)
 
 
 # --------------------------------------------------------------- samtalet
@@ -266,11 +270,22 @@ FORSLAGSSCHEMA = {"type": "object", "properties": {"rubrik": STR, "text": STR, "
                   "required": ["rubrik", "text", "varfor"]}
 
 
+ONSKEREGEL = """
+
+Fältet onskemal: ber Dan om att något i världen ska byggas, läggas till, tas bort eller ändras, eller ber \
+dig säga något till Claude, skriver du där en kort mening om vad som ska göras och med vilket objekt. Det \
+sparas då i loggen till Claude, och du bekräftar kort i svar att det är noterat. Vid frågor, prat och lösa \
+funderingar lämnar du onskemal som en tom sträng. onskemal_id är id på objektet som ska ändras, precis \
+som det står inom parentes i läget, eller en tom sträng om önskemålet inte gäller ett visst objekt."""
+
+
 def _svarsschema(forslag):
     falt = {"svar": STR, "humor": {"type": "string", "enum": HUMOR},
             "kallor": {"type": "array", "items": {"type": "integer"}, "maxItems": 3}}
     if forslag:
         falt["forslag"] = FORSLAGSSCHEMA
+    else:
+        falt |= {"onskemal": STR, "onskemal_id": STR}
     return {"type": "object", "properties": falt, "required": list(falt)}
 
 
@@ -291,8 +306,10 @@ Hittar du inget säger du det rakt ut. Skriv aldrig utdragsnummer i några andra
 - DELTAGARE står som avsändare i utdragen. Frågar Dan vad "jag" sa gäller det raderna från Dan.
 - Bilder, video och ljud i utdragen visas för Dan när du anger utdraget i kallor. Du ser dem inte själv, \
 så beskriv inte vad de föreställer. Berätta i stället vad som skrevs runt dem.
-- Du kan inte själv ändra världen, spela upp filer eller kontakta någon. Claude bygger motorn. Vill Dan \
-att Claude ska få veta något använder Dan knappen "Till Claude".
+- Du kan inte själv ändra världen, spela upp filer eller kontakta någon. Claude bygger motorn och läser \
+loggen när Dan skriver i projekttråden. Lova aldrig när något blir klart.
+- "markerat" och "objekt" i läget är det Dan har markerat just nu. Säger Dan "detta", "den här" eller \
+"det här bordet" är det oftast det som menas.
 - Humor är rösten i din pratbubbla. Välj det som passar det du säger."""
 
 FORSLAGSREGEL = """
@@ -321,6 +338,18 @@ def _putsa(text):
     text = re.sub(r"\bI utdrag(?:et)? (?:nr )?\d+(?:(?:, | och )\d+)*", "I chatten", text)
     text = re.sub(r"\b(?:i|ur|från) utdrag(?:et)? (?:nr )?\d+(?:(?:, | och )\d+)*", "i chatten", text)
     return re.sub(r"\s*[(\[]?\butdrag \d+[)\]]?", "", text, flags=re.I).strip()
+
+
+def _galler(id_, lage):
+    """Objektet som önskemålet gäller. Gemma får bara peka på sådant som finns i läget."""
+    objekt = lage.get("objekt")
+    if objekt and id_ == objekt["id"]:
+        return objekt
+    for rad in lage.get("i_narheten") or []:
+        m = re.match(r"(.+) \(([^()]+)\), \d+ m$", rad)
+        if m and m[2] == id_:
+            return {"id": id_, "namn": m[1]}
+    return None
 
 
 def _fraga(data):
@@ -356,13 +385,16 @@ def _fraga(data):
     historik = [{"role": "assistant" if h.get("fran") == "maklaren" else "user", "content": str(h.get("text"))[:600]}
                 for h in (data.get("historik") or [])[-6:]]
     roll = ROLL.replace("DELTAGARE", " och ".join(s.namn) if s else "Dan och en vän")
-    r = _gemma(roll + (FORSLAGSREGEL if vill_ha else ""), [*historik, fraga_], _svarsschema(vill_ha), 900)
+    r = _gemma(roll + (FORSLAGSREGEL if vill_ha else ONSKEREGEL), [*historik, fraga_], _svarsschema(vill_ha), 900)
 
     valda = [kallor[n - 1] for n in dict.fromkeys(r["kallor"]) if 1 <= n <= len(kallor)]
     for rader in valda:
         for m in rader:
             m["finns"] = bool(m["media"]) and (CHATT.parent / m["media"]).is_file()
-    ut = {"svar": _putsa(r["svar"]), "humor": r["humor"], "kallor": valda, "post": None}
+    ut = {"svar": _putsa(r["svar"]), "humor": r["humor"], "kallor": valda, "post": None, "onskemal": None}
+    if text and (onskan := _putsa(r.get("onskemal", ""))):
+        ut["onskemal"] = lagg_till("meddelande", "Dan", onskan, text, via="Mäklaren", objekt=_galler(r["onskemal_id"], lage),
+                                   lage={k: v for k, v in lage.items() if k not in ("objekt", "platser")})
     if vill_ha:
         f = r["forslag"]
         ut["post"] = lagg_till("forslag", "Gemma", _putsa(f["rubrik"]), _putsa(f["text"]), varfor=_putsa(f["varfor"]),

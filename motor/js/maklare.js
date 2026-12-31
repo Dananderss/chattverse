@@ -7,19 +7,19 @@ import { skriver } from './spelare.js';
 const $ = id => document.getElementById(id);
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
 const VAL = { godkant: 'Godkänn', ja_och: 'Ja, och…', nej_men: 'Nej, men…', kanske: 'Kanske senare', ratat: 'Rata' };
-const SVARAT = { godkant: 'Godkänt', ja_och: 'Ja, och', nej_men: 'Nej, men', kanske: 'Kanske senare', ratat: 'Ratat', last: 'Läst' };
+const SVARAT = { godkant: 'Godkänt', ja_och: 'Ja, och', nej_men: 'Nej, men', kanske: 'Kanske senare', ratat: 'Ratat', last: 'Läst', tillbaka: 'Tillbakadraget' };
 const sist = p => p.svar.at(-1);
 
 export class Maklare {
   constructor({ scen, kamera, varld, spelare, himmel, dialog, bygg, foto }) {
-    Object.assign(this, { scen, kamera, varld, spelare, himmel, dialog, bygg, foto, poster: [], historik: [], oppen: false });
+    Object.assign(this, { scen, kamera, varld, spelare, himmel, dialog, bygg, foto, poster: [], historik: [], oppen: false, star: false });
     this.figur = varld.losFigur({ typ: 'figur', namn: 'Mäklaren', pos: [0, 0, 0], storlek: [1, 1.8, 1], farg: '#2e5d4b' });
     this.figur.visible = false; scen.add(this.figur);
     $('maklarknapp').onclick = () => this.oppna(!this.oppen);
     $('mstang').onclick = () => this.oppna(false);
     $('mforslag').onclick = () => this.fraga({ forslag: true });
     $('mfoto').onclick = () => this.foto.ta();
-    $('mhamta').onclick = () => this.stallHar();
+    $('mhamta').onclick = () => { this.star = false; this.stallHar(); };
     $('mform').onsubmit = e => { e.preventDefault(); const t = $('mtext').value.trim(); if (t && !this.tanker) { $('mtext').value = ''; this.fraga({ text: t }); } };
     $('mtext').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('mform').requestSubmit(); } };
     $('mclaude').onclick = () => { const t = $('mtext').value.trim(); if (!t) { $('mtext').focus(); return this.varld.sagTill('Skriv först vad Claude ska få veta'); } this.tillClaude(t).then(ok => { if (ok) $('mtext').value = ''; }); };
@@ -61,7 +61,7 @@ export class Maklare {
   oppna(pa) {
     if (this.oppen === pa) return;
     this.oppen = pa; $('maklare').hidden = !pa; this.figur.visible = pa;
-    if (pa) { this.stallHar(); this.hamtaPoster(); $('mtext').focus(); }
+    if (pa) { if (!this.star || this.figur.position.distanceTo(this.kamera.position) > 30) { this.star = false; this.stallHar(); } this.galler(); this.hamtaPoster(); $('mtext').focus(); }
     else if (this.dialog.nu?.d.figur) this.dialog.avbryt();
   }
   flik(f) {
@@ -78,9 +78,31 @@ export class Maklare {
     const mark = s.intersectObject(this.varld.rot, true)[0]; if (mark && mark.distance < 4) p.y = mark.point.y;   // finns ingen mark nära får han sväva
     this.figur.position.copy(p); this.figur.rotation.y = Math.atan2(k.x - p.x, k.z - p.z); this.figur.updateMatrixWorld(true);
   }
+  // Dra honom dit han ska stå. Han landar på det som finns under pekaren, till exempel ett bord eller golvet.
+  taTag(e) {
+    if (!this.oppen) return false;
+    const s = this.bygg.straleFran(e), t = s.intersectObject(this.figur, true)[0], skymd = s.intersectObject(this.varld.rot, true).find(x => x.object.name !== 'byggmarke');
+    if (!t || (skymd && skymd.distance < t.distance)) return false;
+    e.preventDefault(); let langd = 0, forr = [e.clientX, e.clientY];
+    const flytta = m => {
+      langd += Math.hypot(m.clientX - forr[0], m.clientY - forr[1]); forr = [m.clientX, m.clientY];
+      if (langd > 5) { document.body.classList.add('drar'); this.placera(m); }
+    };
+    const slapp = () => { for (const h of ['pointerup', 'pointercancel']) removeEventListener(h, slapp); removeEventListener('pointermove', flytta); document.body.classList.remove('drar'); if (langd <= 5) $('mtext').focus({ preventScroll: true }); };
+    addEventListener('pointermove', flytta); addEventListener('pointerup', slapp); addEventListener('pointercancel', slapp);
+    return true;
+  }
+  placera(e) {
+    const t = this.bygg.straleFran(e).intersectObject(this.varld.rot, true).find(x => x.object.name !== 'byggmarke' && x.distance < 150); if (!t?.face) return;
+    const n = t.face.normal.clone().transformDirection(t.object.matrixWorld), p = t.point.clone();
+    if (n.y < 0.5) { p.addScaledVector(n, 0.45); const y = this.bygg.ytaUnder(p.x, p.z, p.y); if (y === null) return; p.y = y; }   // en vägg eller ett tak: ner till golvet
+    const k = this.kamera.position; this.star = true;
+    this.figur.position.copy(p); this.figur.rotation.y = Math.atan2(k.x - p.x, k.z - p.z); this.figur.updateMatrixWorld(true);
+  }
+  galler() { const o = this.varld.objekt[this.bygg.id]; $('mgaller').hidden = !o; $('mgaller').textContent = o ? `Markerat: ${o.namn}` : ''; }
   sag(text, humor = 'lugn') {
     const p = this.figur.localToWorld(new THREE.Vector3(0, 1.4, 0)), avst = p.distanceTo(this.kamera.position); p.project(this.kamera);
-    if (p.z > 1 || Math.abs(p.x) > 0.45 || Math.abs(p.y) > 0.9 || avst > 45) this.stallHar();   // syns han inte får han komma fram
+    if (!this.star && (p.z > 1 || Math.abs(p.x) > 0.45 || Math.abs(p.y) > 0.9 || avst > 45)) this.stallHar();   // syns han inte får han komma fram
     const bitar = (text.match(/[^.!?]+[.!?]*\s*/g) || [text]).reduce((a, m) => { if (a.length && a.at(-1).length + m.length < 110) a[a.length - 1] += m; else a.push(m); return a; }, []);
     this.dialog.spela({ figur: this.figur, roller: { Mäklaren: '' }, repliker: bitar.map(t => ({ vem: 'Mäklaren', humor: HUMOR[humor] ? humor : 'lugn', text: t.trim() })) });
   }
@@ -90,7 +112,7 @@ export class Maklare {
     const nara = Object.entries(o).filter(([, x]) => !['trad', 'lykta'].includes(x.typ) && !x.last).map(([i, x]) => [Math.hypot(x.pos[0] - p.x, x.pos[2] - p.z), i, x.namn]).sort((a, b) => a[0] - b[0]).slice(0, 8);
     const skyltar = [...new Set(Object.values(o).filter(x => x.skylt).map(x => x.namn))];
     return { plats: $('plats').textContent, klockan: $('klocka').textContent, kamera: p.toArray().map(r), vridning: r(THREE.MathUtils.radToDeg(this.spelare.vrid)), lutning: r(THREE.MathUtils.radToDeg(this.spelare.lut)),
-      markerat: id ? `${o[id].namn} (${id})` : null, i_narheten: nara.map(([a, i, n]) => `${n} (${i}), ${Math.round(a)} m`), platser: skyltar };
+      markerat: id ? `${o[id].namn} (${id})` : null, objekt: id ? { id, ...o[id] } : null, i_narheten: nara.map(([a, i, n]) => `${n} (${i}), ${Math.round(a)} m`), platser: skyltar };
   }
 
   async fraga({ text = '', forslag = false, bild = null }) {
@@ -104,17 +126,23 @@ export class Maklare {
       this.historik.push({ fran: 'dan', text: text || 'Föreslå något.' }, { fran: 'maklaren', text: r.svar }); this.historik = this.historik.slice(-6);
       const ruta = this.inlagg('maklaren', r.svar);
       if (r.kallor.length) ruta.append(this.kallor(r.kallor));
+      if (r.onskemal) {
+        const p = r.onskemal, rad = el('p', { className: 'svag', textContent: `Sparat till Claude som ${p.id}${p.objekt ? `, om ${p.objekt.namn}` : ''}: ${p.rubrik} ` });
+        rad.append(el('button', { textContent: 'Ta tillbaka', onclick: async e => { e.target.disabled = true; try { await hamta('/api/svar', { id: p.id, val: 'tillbaka' }); rad.textContent = `${p.id} är tillbakadraget.`; this.hamtaPoster(); } catch (f) { e.target.disabled = false; this.varld.sagTill(f.message, 6000); } } }));
+        ruta.append(rad);
+      }
       if (r.post) { this.poster.push(r.post); ruta.append(this.kort(r.post)); this.ritaLista(); }
       if (this.oppen) this.sag(r.svar, r.humor);
     } catch (e) { this.inlagg('fel', e.message); }
     clearInterval(this.tanker); this.tanker = null; $('mstatus').textContent = ''; await this.hamtaPoster();
     $('msamtal').scrollTop = 1e9;
   }
-  async tillClaude(text, bild = null) {
+  async tillClaude(text, bild = null, tyst = false) {
     try {
       const { platser, ...lage } = this.lage();
       const p = await hamta('/api/till-claude', { text, bild, lage });
       this.poster.push(p); this.ritaLista();
+      if (tyst) return p;
       this.oppna(true); this.flik('samtal');
       this.inlagg('dan', text || 'Bild till Claude', bild && `data:image/png;base64,${bild}`);
       this.inlagg('notis', `Sparat som ${p.id}. Claude läser loggen när du skriver i projekttråden.`);
@@ -141,10 +169,12 @@ export class Maklare {
     const k = el('article', { className: 'kort' });
     const rita = andra => {
       k.replaceChildren(el('b', { textContent: `${p.id} ${p.rubrik}` }), el('p', { textContent: p.text }));
+      if (p.objekt) k.append(el('p', { className: 'svag', textContent: `Gäller ${p.objekt.namn} (${p.objekt.id})` }));
+      if (p.hanterat) k.append(el('p', { className: 'svaret', textContent: `Klart: ${p.hanterat}` }));
       if (p.varfor) k.append(el('p', { className: 'svag', textContent: p.varfor }));
       if (p.bild) k.append(el('img', { src: `/media/bilder/${encodeURIComponent(p.bild)}`, loading: 'lazy', alt: 'Bild från motorn' }));
       k.append(el('p', { className: 'svag', textContent: `${p.fran}, ${p.tid}` }));
-      if (p.fran === 'Dan') return;
+      if (p.fran === 'Dan') { if (sist(p)) k.append(el('p', { className: 'svaret', textContent: SVARAT[sist(p).val] })); return; }
       const s = sist(p);
       if (s && !andra) {
         k.append(el('p', { className: 'svaret', textContent: `${SVARAT[s.val]}${s.kommentar ? `: ${s.kommentar}` : ''}` }));

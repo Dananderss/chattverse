@@ -114,3 +114,8 @@ body:has(#maklare:not([hidden])) #replik{max-width:max(280px,calc(100vw - 680px)
 #lista button{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 8px 3px 18px;border-radius:4px}
 #lista button:hover{background:#ece9e1}
 #lista button.pa{background:#2459c4;color:#fff}
+#valt details{border-top:1px solid #dedad0;padding-top:6px}
+#valt summary{cursor:pointer;font-weight:600}
+#valt details>div{display:flex;flex-direction:column;gap:7px;padding-top:7px}
+.tillbehor{display:grid;grid-template-columns:1fr 60px;align-items:center;min-height:30px}
+.drar,.drar #duk{cursor:grabbing}

@@ -3,7 +3,7 @@
 export const visaTal = (x, dec = 2) => String(Math.round(x * 10 ** dec) / 10 ** dec).replace('.', ',');
 export const lasTal = t => { const s = t.trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
 
-export function tal({ varde, namn = '', titel = namn, perPixel = 0.02, jamnt = 0.5, min = -Infinity, max = Infinity, dec = 2, enhet = '', vidDrag = () => {}, vidKlar }) {
+export function tal({ varde, namn = '', titel = namn, perPixel = 0.02, jamnt = 0.5, min = -Infinity, max = Infinity, dec = 2, enhet = '', vidDrag = () => {}, vidSlut = () => {}, vidKlar }) {
   const ruta = document.createElement('div'), inp = document.createElement('input'), etikett = document.createElement('span');
   const reglage = Number.isFinite(min) && Number.isFinite(max);
   ruta.className = reglage ? 'tal reglage' : 'tal'; etikett.textContent = namn; ruta.title = `${titel}: dra för att ändra, Shift för precision, klicka för att skriva`;
@@ -31,6 +31,7 @@ export function tal({ varde, namn = '', titel = namn, perPixel = 0.02, jamnt = 0
     if (!drag) return;
     const d = drag; drag = null; removeEventListener('keydown', esc, true);
     if (document.pointerLockElement === ruta) document.exitPointerLock();
+    if (d.last) vidSlut();
     if (!d.last) { if (!avbruten) skriv(); } else if (avbruten) { rita(varde); vidDrag(varde); } else if (d.nu === varde) vidDrag(varde); else klar(d.nu);
   };
   const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); slut(true); } };

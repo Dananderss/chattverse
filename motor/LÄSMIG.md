@@ -25,6 +25,19 @@ och F ändrar storlek.
 - Mark och gator är låsta, så att man inte råkar ta tag i dem. Hitta dem i listan.
 - "Rita texturer" öppnar ett enkelt ritprogram. En sparad textur sätts på det markerade objektet.
 
+## Material och redigerare
+
+När något markeras eller läggs till visas dess redigerare. Alla objekt har färg, textur och Blenders reglage
+Roughness, Metallic, Opacitet (alpha) och Emission, och förval som Metall, Glas och Neon. Blanka ytor speglar
+himlen, men inte varandra. Hus har samma reglage för fönstren. Genomskinligt glas behåller sina reflexer.
+
+- Figurer: tröja, byxor, hud, frisyr och tillbehör som halsband, glasögon och hatt.
+- Block: låda, cylinder, klot, kon, bord, stol eller trappa, och duk.
+- Lysrör hängs i taket. Välj färg, styrka och när det ska vara tänt. Det ersätter husets inbyggda lampa.
+- "Önskemål till Claude" sparas i loggen tillsammans med objektets namn och id.
+
+I `varld.json` heter fälten `roughness`, `metallic`, `alpha` och `emission`, och `fonster` för rutorna.
+
 ## Dialoger
 
 Knappen "Dialoger" i byggläget öppnar redigeraren. Varje dialog är en textfil i `../privat/dialoger` och
@@ -48,6 +61,8 @@ Motorn fungerar även utan: `python server.py --utan-gemma`. En annan modell vä
 - Fråga om chatten. Mäklaren söker fram fem avsnitt och visar vilka som svaret bygger på.
 - "Föreslå något" ger ett förslag som du godkänner, ratar, sparar till senare eller kommenterar.
 - "Ta en bild" (P) tar en bild som du kan rita på och skicka till Mäklaren eller till Claude.
+- Dra Mäklaren dit den ska stå. Den landar på ytan under pekaren.
+- Säg vad du vill ändra, så sparas önskemålet i loggen med det objekt som det gäller.
 - "Till Claude" sparar texten i loggen. Inget skickas automatiskt.
 
 Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att ändra i, och `bilder`.
