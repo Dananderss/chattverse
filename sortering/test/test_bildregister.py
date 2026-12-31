@@ -30,14 +30,13 @@ class Prov(unittest.TestCase):
         self.assertEqual(b.bedom(s, ["Kolla här"])["detalj"], "robin")
 
     def test_rattelse(self):
-        syften = {"MVP": {"vad": "", "gissa": False}, "Hemma_hos_Kim": {"vad": "", "gissa": False}, "Reklam": {"vad": "", "gissa": True}}
+        syften = {"MVP": {"vad": "", "gissa": False}, "hemma-hos-Kim": {"vad": "", "gissa": False}, "Reklam": {"vad": "", "gissa": True}}
         r = b.ratta("Rättelser:\na.jpg = karaktär_Robin_MVP\nb.jpg = konst_hemma_hos_kim\n", {"a.jpg", "b.jpg"})
         self.assertEqual(b.tolka(r["a.jpg"], syften), {"kategori": "karaktär", "detalj": "Robin", "syfte": "MVP"})
-        self.assertEqual(b.tolka(r["b.jpg"], syften), {"kategori": "konst", "detalj": "", "syfte": "Hemma_hos_Kim"})
-        n = b.namnge([{"nr": 1, "fil": "a.JPG", "rattat": r["a.jpg"], "kategori": "karaktär", "detalj": "Robin", "tid": "2024-01-02 10:00"}])
-        self.assertEqual(n[0]["nytt"], "karaktär_Robin_MVP_20240102.jpg")
-        svar = {"a.jpg": {"beskrivning": "En man."}, "b.jpg": {"beskrivning": "Ett bord."}}
-        self.assertEqual(len(b.exempel(r, svar, syften, "a.jpg")), 1)   # bilden själv är inte med
+        self.assertEqual(b.tolka(r["b.jpg"], syften), {"kategori": "konst", "detalj": "", "syfte": "hemma-hos-Kim"})
+        self.assertEqual(b.tolka("djur_MVP_hund_snö", syften), {"kategori": "djur", "detalj": "hund-snö", "syfte": "MVP"})
+        n = b.namnge([{"nr": 1, "fil": "a.JPG", **b.tolka("konst_hemma_hos_kim", syften), "tid": "2024-01-02 10:00"}])
+        self.assertEqual(n[0]["nytt"], "konst_hemma-hos-Kim_20240102.jpg")
         for fel in ("c.jpg = meme", "a.jpg = ../x"):
             with self.assertRaises(ValueError):
                 b.ratta(fel, {"a.jpg"})
