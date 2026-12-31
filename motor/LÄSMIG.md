@@ -12,6 +12,16 @@ WASD och mus. Shift springer, mellanslag hoppar, E lyssnar på en dialog, Q paus
 Tangenterna följer Blender där det går. Z är uppåt. X betyder ner och S betyder bakåt, så Delete tar bort
 och F ändrar storlek.
 
+Panelen har fyra flikar (`js/byggpanel.js`):
+
+- **Lägg till**: det du använde senast, grundtyperna och de färdiga föremålen.
+- **Hitta**: det du markerade senast och allt i världen, efter kategori. Listan ligger kvar medan du bläddrar.
+- **Ändra**: verktyg och inställningar för det markerade. Fliken öppnas av sig själv när du markerar eller lägger till något.
+- **Mer**: karaktärer, dialoger, poster, karta, gäst, klockan och en lista över tangenterna.
+
+Sökfältet överst (Ctrl+F) söker i allt på en gång, även bland inställningarna. Enter väljer den första träffen, helst något
+som redan finns i världen. "Senast använda" sparas i webbläsaren, inte i världen.
+
 - Titta: håll ner mushjulet. Shift och mushjulet panorerar, att rulla går framåt och bakåt.
 - Flyg: WASD, mellanslag upp, X ner, Shift snabbt.
 - G flyttar, R vrider och F ändrar storlek med musen. Tryck X, Y eller Z för att låsa en axel, skriv ett tal
@@ -43,7 +53,7 @@ och F ändrar storlek.
 - Första gången får gästen frågan "Vill du kunna bygga?". Ett tydligt ja slår på bygget. Andra svar visas bara för dig.
   Under Gäst ser du svaret och vad gästen har byggt, och kan ångra en sak i taget eller allt. Har du ändrat en sak
   efter gästen får den vara kvar.
-- "Hitta objekt" är delat i kategorier. Kategorin väljs automatiskt men går att byta på varje objekt.
+- Listan under Hitta är delad i kategorier. Kategorin väljs automatiskt men går att byta på varje objekt.
 - Mark och gator är låsta, så att man inte råkar ta tag i dem. Hitta dem i listan.
 - "Rita texturer" öppnar ett enkelt ritprogram. En sparad textur sätts på det markerade objektet.
 
@@ -62,7 +72,7 @@ I `varld.json` heter fälten `roughness`, `metallic`, `alpha` och `emission`, oc
 
 ## Dialoger
 
-Knappen "Dialoger" i byggläget öppnar redigeraren. Varje dialog är en textfil i `../privat/dialoger` och
+Knappen "Dialoger" under Mer i byggläget öppnar redigeraren. Varje dialog är en textfil i `../privat/dialoger` och
 går lika bra att ändra i Anteckningar. Den förra versionen sparas i mappen `aldre`.
 
 ```
