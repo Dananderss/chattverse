@@ -11,6 +11,7 @@ Allt sparas i ../privat/medhjalpare och hamnar aldrig i Git:
 Claude berättar vad som händer med en post, även medan motorn är igång:
   python medhjalpare.py lista                              poster som inte är klara
   python medhjalpare.py besked F001 nej "Kommentar"        vantar, pagar, byggt eller nej
+  python medhjalpare.py motivera F001 "Frågan"             Mäklaren förklarar sitt förslag. Dan ser svaret.
 Gästen har egna filer, MINNE-namn.md och samtal-namn.jsonl. Dans minne och logg visas aldrig för gästen.
 """
 
@@ -102,7 +103,13 @@ def _forbered_likhet():
         sortera.kontrollera_modell(f"{likhet.MODELL}:latest")
         s, l = sokning(), likhet.Likhet(PRIVAT / "medhjalpare", sortera.ollama)
         if s:
-            l.forbered(["\n".join(f"{m['vem']}: {m['text'][:400]}" for m in s.medd[slice(*a)] if m["text"]) for a in s.avsnitt])
+            bitar = []   # fyra meddelanden i taget, för ett helt avsnitt handlar ofta om flera saker
+            for nr, (a, b) in enumerate(s.avsnitt):
+                for i in range(a, max(a + 1, b - 2), 2):
+                    text = "\n".join(m["text"][:300] for m in s.medd[i:min(i + 4, b)] if m["text"])
+                    if len(text) > 12:
+                        bitar.append((nr, text))
+            l.forbered([t for _, t in bitar], [nr for nr, _ in bitar])
             _likhet = l
             print("Mäklaren: sökning efter innebörd är redo", flush=True)
     except SystemExit:
@@ -192,14 +199,14 @@ class Sokning:
                     poang[nr] *= 2
         return [nr for nr, _ in poang.most_common(antal)]
 
-    def hitta(self, egna, extra="", antal=8):
+    def hitta(self, egna, extra="", antal=8, gissning=""):
         """Väger ihop ordsökningen med sökningen efter innebörd. Smeknamnen i encyklopedin räknas som samma ord."""
         t = f" {re.sub(r'[^a-zåäöé0-9]+', ' ', egna.lower())} "
         lika = [n for g in uppslag.namngrupper() if any(f" {n.lower()} " in t or f" {n.lower()}s " in t for n in g) for n in g]
         listor = [self.sok(egna, " ".join([extra, *lika]), 60)]
         if _likhet:
             try:
-                listor.append(_likhet.sok(egna, 60))
+                listor += [_likhet.sok(t, 60) for t in (egna, gissning) if t.strip()]
             except OSError:
                 pass   # ordsökningen räcker om modellen inte svarar
         poang = Counter()
@@ -297,7 +304,8 @@ def med_lage(poster):
         lage = p.get("lage_nu") or ("byggt" if p.get("hanterat") else None)
         if not lage and p["fran"] != "Claude" and (sist in ("godkant", "ja_och") if p["typ"] == "forslag" else sist is None):
             lage = "vantar"
-        ut.append({**p, "lage_nu": lage, "claude": p.get("claude") or p.get("hanterat") or ""})
+        ut.append({**p, "lage_nu": lage, "claude": " ".join([p.get("claude") or p.get("hanterat") or "", *(
+            f"{'Jag frågade' if d['fran'] == 'Claude' else 'Mäklaren svarade'}: \u201d{d['text']}\u201d" for d in p.get("samtal", []))]).strip()})
     return ut
 
 
@@ -356,7 +364,8 @@ def _logg(poster):
             ut += [f"- {s['tid']}: **{SVAR[s['val']]}** {s['kommentar']}".rstrip() for s in p["svar"]]
             if p.get("lage_nu"):
                 ut += [f"- Claude: **{LAGEN[p['lage_nu']]}** {p.get('claude', '')}".rstrip()]
-            ut += [""] if p["svar"] or p.get("lage_nu") else []
+            ut += [f"- {d['fran']}: {d['text']}" for d in p.get("samtal", [])]
+            ut += [""] if p["svar"] or p.get("lage_nu") or p.get("samtal") else []
     return "\n".join(ut)
 
 
@@ -512,8 +521,9 @@ def las_samtal(antal=10, vem="Dan"):
 
 HUMOR = ["lugn", "glad", "skratt", "arg", "ropar", "ledsen", "stel", "viskar"]
 STR = {"type": "string"}
-SOKSCHEMA = {"type": "object", "properties": {"sokord": {"type": "array", "items": STR, "maxItems": 8}},
-             "required": ["sokord"]}
+SOKSCHEMA = {"type": "object", "properties": {"sokord": {"type": "array", "items": STR, "maxItems": 8},
+                                                   "meddelande": {"type": "string", "maxLength": 200}},
+             "required": ["sokord", "meddelande"]}
 FORSLAGSSCHEMA = {"type": "object", "properties": {"rubrik": STR, "text": STR, "varfor": STR, "objekt_id": STR},
                   "required": ["rubrik", "text", "varfor", "objekt_id"]}
 
@@ -558,7 +568,10 @@ def _svarsschema(forslag, vem="Dan"):
 
 SOKPROMPT = """Du hjälper till att söka i en svensk chatt mellan två vänner. Ge fyra till åtta enskilda \
 sökord som sannolikt står ordagrant i de meddelanden som besvarar frågan: ämnesord, synonymer, slang \
-och namn. Inga hela meningar."""
+och namn. Inga hela meningar.
+Fältet meddelande är en gissning på hur meddelandet som besvarar frågan kan ha låtit, skrivet som en av \
+vännerna skulle skriva det: kort, vardagligt, med påhittade men rimliga detaljer. Frågan "Vad gick sönder på \
+semestern?" kan ge "hahah ac:n i hyrbilen la av mitt på motorvägen"."""
 
 def _for(vem, text):
     """Reglerna är skrivna för Dan. Till gästen byts namnet, utom där det handlar om vem som bygger världen."""
@@ -606,24 +619,33 @@ vet om Dan svarar du utifrån minnet, inte utifrån utdragen. Rabbla annars inte
 FORSLAGSREGEL = """
 
 Ge också ett förslag i fältet forslag: en sak att bygga eller ändra i Chattverse.
-Börja i chatten, inte i rummet. Leta i utdragen efter något som verkligen har hänt, sagts eller funnits: ett \
-föremål, en vana, ett missöde, ett stående skämt. Skriv av raden i bevis. Fråga dig sedan vilket föremål \
-eller vilken plats som får den som var med att le, och föreslå det.
+Leta först i utdragen efter något som verkligen har hänt, sagts eller funnits: ett föremål, en vana, ett missöde, \
+ett stående skämt. Vilket föremål eller vilken plats får den som var med att le? Skriv av raden i bevis, med \
+avsändaren. Hittar du inget sådant får du komma med en egen idé som ger platsen stämning. Då lämnar du bevis tomt \
+och låtsas inte att idén kommer ur chatten.
 - rubrik: vad det är, högst sju ord, utan värdeord. "Kaffebryggaren som kokade över", inte "En exklusiv detalj".
 - text: två till fyra meningar om vad man ser, var det står och vad som händer om man gör något med det. Skriv så \
 att någon kan bygga det utan att fråga: form, färg, ungefärlig storlek.
-- varfor: vem som sa vad och när, så att Dan minns samtalet. Skriv aldrig bara att det passar atmosfären.
+- varfor: din motivering, som Dan bestämmer efter. Ur chatten: vem som sa vad och när, så att Dan minns samtalet. \
+Egen idé: vad som saknas på platsen just nu, vad man ska känna eller göra där och hur föremålet ger det. Att det \
+"höjer atmosfären" eller "känns exklusivt" är ingen motivering.
 - objekt_id: id på objektet i läget som det ska stå på, i eller bredvid, eller en tom sträng.
-- Gäller utdraget en annan plats än den ni står på säger du vilken plats förslaget hör hemma på.
+- Hör utdraget till en annan plats än den ni står på säger du vilken plats förslaget hör hemma på.
 - Använder chatten ett ord som du inte förstår föreslår du inget med det, utan frågar i svar vad det är.
-- Föreslå inte allmän dekoration som ljus, menyer, skyltar med citat eller skärmar, och inget som redan finns i \
-läget eller liknar ett tidigare förslag. Lär dig av svaren och av Claudes kommentarer.
-Dåligt: "Några stilrena ljus på bordet förstärker den intensiva atmosfären." Ingen vet vad det bygger på.
-Bra: "En cykel utan framhjul lutad mot väggen vid porten. Trycker man E hörs klirret från låset. Anna skrev i maj \
-2021 att någon hade tagit framhjulet men låtit låset hänga kvar."
-Det bra exemplet är påhittat, så använd det aldrig. Står inget användbart i utdragen lämnar du bevis tomt."""
+- Föreslå inget som redan finns i läget eller liknar ett tidigare förslag. Lär dig av svaren och av Claudes kommentarer.
+Svag motivering: "Några stilrena ljus på bordet förstärker den intensiva atmosfären."
+Bra, ur chatten: "En cykel utan framhjul lutad mot väggen vid porten. Trycker man E hörs klirret från låset." \
+Varför: "Anna skrev i maj 2021 att någon hade tagit framhjulet men låtit låset hänga kvar."
+Bra, egen idé: "En våt trasa över diskbänkens kran, som droppar långsamt." Varför: "Köket ser oanvänt ut. Ljudet får \
+en att tro att någon nyss gick därifrån."
+Exemplen är påhittade, så använd dem aldrig."""
 
-INGET_FORSLAG = "Jag har letat i chatten men hittar inget här som är värt att bygga på. Berätta gärna något om platsen, så letar jag vidare."
+MOTIVERA = """
+
+Claude, som bygger världen, har en fråga om ett förslag som du har gett. Svara ärligt i två till fyra meningar. \
+Förklara vad du ville åstadkomma, vad som saknas på platsen utan det och hur det märks för den som går dit. Var \
+konkret. Säg rakt ut om idén är din egen och inte kommer ur chatten. Håller förslaget inte säger du det, eller \
+föreslår en bättre version av samma idé."""
 
 
 def _aterkoppling():
@@ -643,9 +665,21 @@ def _underlag(s, lage):
     return list(dict.fromkeys(valda))
 
 
+def laget():
+    """Mäklarens läge. Ett långt jobb på grafikkortet pausar den med filen upptagen.txt, som säger varför."""
+    try:
+        fil = MAPP / "upptagen.txt"
+        if status["lage"] == "redo" and time.time() - fil.stat().st_mtime < 4 * 3600:   # en glömd fil slutar gälla
+            return {"lage": "ritar", "text": fil.read_text(encoding="utf-8-sig").strip()[:200] or "Mäklaren pausar medan grafikkortet arbetar."}
+    except OSError:
+        pass
+    return dict(status)
+
+
 def fraga(data, vem="Dan"):
-    if status["lage"] != "redo":
-        raise ValueError(status["text"] if status["lage"] == "ritar" else f"Mäklaren sover: {status['text']}")
+    nu = laget()
+    if nu["lage"] != "redo":
+        raise ValueError(nu["text"] if nu["lage"] == "ritar" else f"Mäklaren sover: {nu['text']}")
     if not UPPTAGEN.acquire(timeout=120):
         raise ValueError("Mäklaren är upptagen med en annan fråga. Försök igen om en stund.")
     try:
@@ -711,8 +745,8 @@ def _fraga(data, vem):
     s, avsnitt = sokning(), []
     om_dan = re.search(r"vad minns du|(?:minns|vet) du (?:om|av) (?:mig|min|mitt|mina)\b|vad gillar jag", text.lower())
     if s and text and not om_dan:   # frågor om minnet ska inte besvaras ur chatten
-        ord_ = _gemma(SOKPROMPT, [{"role": "user", "content": text}], SOKSCHEMA, 120)["sokord"]
-        avsnitt = s.hitta(text, " ".join(ord_))
+        r = _gemma(SOKPROMPT, [{"role": "user", "content": text}], SOKSCHEMA, 250)
+        avsnitt = s.hitta(text, " ".join(r["sokord"]), gissning=r["meddelande"])
     if s and vill_ha and not text:
         avsnitt = _underlag(s, lage)
 
@@ -773,20 +807,41 @@ def _fraga(data, vem):
             nytt = [{"under": "Har berättat", "text": m[1]}]   # Dan ber om det uttryckligen, så spara orden som de är
         ut["minns"] = [rad for m in nytt if (rad := minns(m["under"], _putsa(m["text"]), vem))]
     if text and (onskan := _putsa(r.get("onskemal", ""))):
-        ut["onskemal"] = lagg_till("meddelande", vem, onskan, text, via="Mäklaren", objekt=_galler(r["onskemal_id"], lage),
+        hela = text if len(onskan) <= 120 else f"{onskan}\n\n{vem} skrev: {text}"   # rubriken kortas, så inget får stå bara där
+        ut["onskemal"] = lagg_till("meddelande", vem, onskan, hela, via="Mäklaren", objekt=_galler(r["onskemal_id"], lage),
                                    lage={k: v for k, v in lage.items() if k not in ("objekt", "platser")})
-    if vill_ha and not text and not valda:   # utan något ur chatten blir det bara dekoration, så det sparas inte
-        ut["svar"] = _putsa(r["svar"]) if "?" in r["svar"] and not r["forslag"]["text"].strip() else INGET_FORSLAG
-    elif vill_ha:
-        f = r["forslag"]
-        ut["post"] = lagg_till("forslag", "Gemma", _putsa(f["rubrik"]), _putsa(f["text"]), varfor=_putsa(f["varfor"]),
-                               objekt=_galler(f["objekt_id"], lage),
-                               kallor=[k[0]["tid"] for k in valda])
+    if vill_ha and (f := r["forslag"])["text"].strip():
+        varfor = re.sub(r"^(?:egen idé|ur chatten)\s*[:.,]\s*", "", _putsa(f["varfor"]), flags=re.I)
+        # Servern avgör vad förslaget bygger på, inte Gemma.
+        grund = "Ur chatten" if valda else "Sägs komma ur chatten, men raden hittades inte" if "chatten" in varfor.lower() else "Egen idé"
+        ut["post"] = lagg_till("forslag", "Gemma", _putsa(f["rubrik"]), _putsa(f["text"]), varfor=f"{grund}: {varfor}",
+                               objekt=_galler(f["objekt_id"], lage), kallor=[k[0]["tid"] for k in valda],
+                               lage={k: v for k, v in lage.items() if k not in ("objekt", "platser")})
     MAPP.mkdir(parents=True, exist_ok=True)
     with LAS, _egen("samtal.jsonl", vem).open("a", encoding="utf-8") as f:
         f.write(json.dumps({"tid": _nu(), "dan": text or ("Föreslå något." if vill_ha else "Visade en bild."),
                             "maklaren": ut["svar"]}, ensure_ascii=False) + "\n")
     return ut
+
+
+def motivera(id_, fraga_):
+    """Claude ber Mäklaren motivera ett förslag. Frågan och svaret sparas på posten, så att Dan kan läsa dem."""
+    post = next((p for p in las_poster() if p["id"] == id_ and p["typ"] == "forslag"), None)
+    if post is None:
+        raise ValueError(f"{id_} är inget förslag")
+    lage = {k: v for k, v in (post.get("lage") or {}).items() if k in ("plats", "markerat", "i_narheten")}
+    tidigare = "".join(f"\n{d['fran']}: {d['text']}" for d in post.get("samtal", []))
+    text = (f"Förslaget {post['rubrik']}: {post['text']}\nDin motivering då: {post.get('varfor', '')}\n"
+            f"Platsen: {json.dumps(lage, ensure_ascii=False) if lage else 'okänd'}{tidigare}\n\nClaude frågar: {fraga_}")
+    svar = _putsa(_gemma(ROLL.replace("DELTAGARE", "Dan och en vän") + MOTIVERA, [{"role": "user", "content": text}],
+                         {"type": "object", "properties": {"svar": STR}, "required": ["svar"]}, 500)["svar"])
+    svar = re.split(r"\n\s*(?:K[aä]llor|Bevis|Minne|Räknat i hela chatten|Ur encyklopedin)\"?:", svar)[0].strip()   # Gemma ekar ibland rubrikerna
+    with LAS:
+        poster = las_poster()
+        post = next(p for p in poster if p["id"] == id_)
+        post.setdefault("samtal", []).extend([{"fran": "Claude", "text": fraga_}, {"fran": "Mäklaren", "text": svar}])
+        _skriv(poster)
+    return svar
 
 
 if __name__ == "__main__":
@@ -796,5 +851,7 @@ if __name__ == "__main__":
                 print(f"{p['id']} {LAGEN[p['lage_nu']]}: {p['rubrik']}" + (f" ({p['claude']})" if p["claude"] else ""))
     elif len(sys.argv) == 5 and sys.argv[1] == "besked":
         print(besked(*sys.argv[2:])["rubrik"])
+    elif len(sys.argv) == 4 and sys.argv[1] == "motivera":
+        print(motivera(*sys.argv[2:]))
     else:
         sys.exit(__doc__)

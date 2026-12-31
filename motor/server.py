@@ -208,7 +208,7 @@ class Svar(BaseHTTPRequestHandler):
             elif vag.startswith("/api/versioner/"):
                 self.skicka(200, VARLDEN.versioner(vag[15:]))
             elif vag == "/api/medhjalpare":
-                self.skicka(200, {"status": medhjalpare.status, "poster": [
+                self.skicka(200, {"status": medhjalpare.laget(), "poster": [
                     p for p in medhjalpare.med_lage(medhjalpare.las_poster()) if not self.gast or p["fran"] == self.vem],
                     "minne": medhjalpare.las_minne(self.vem), "samtal": medhjalpare.las_samtal(vem=self.vem)})
             elif vag.startswith("/api/avsnitt/"):

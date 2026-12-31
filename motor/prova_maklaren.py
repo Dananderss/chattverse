@@ -20,17 +20,18 @@ PROV = m.PRIVAT / "medhjalpare" / "prov"
 VET_INTE = (r"hittar (?:tyvärr |dessvärre |dock |faktiskt )*(?:inte|inget|ingen|inga)|finns (?:tyvärr |dessvärre |dock )*(?:inte|inget|ingen|inga)|"
             r"(?:står|nämns|framgår|syns|framkommer) (?:tyvärr |dessvärre |dock )*(?:inte|inget|ingenting)|inget i chatten|"
             r"ingen (?:information|uppgift|notering|anteckning)|inga (?:uppgifter|spår|noteringar|detaljer)|kan (?:tyvärr |dessvärre )*inte (?:hitta|se|finna|bekräfta)|"
-            r"(?:inte|aldrig) (?:nämnt|nämns|nämnts|omnämnd|omnämnt)|saknas|har (?:tyvärr |tyvärt |nog |dessvärre )*(?:inte (?:\w+ ){0,2}hittat|ingen aning|ingen information)")
+            r"(?:inte|aldrig) (?:nämnt|nämns|nämnts|omnämnd|omnämnt)|saknas|har (?:tyvärr |tyvärt |nog |dessvärre )*(?:inte (?:\w+ ){0,2}hittat|ingen aning|ingen information|inte fått|ingen notering)|"
+            r"står (?:det )?inte i (?:chatten|de utdrag|utdragen)|(?:hittar|har) jag (?:tyvärr )?(?:inte|ingen|inga|inget)\b|saknar (?:dokumentation|uppgifter|information)|inte (?:kommit upp|dykt upp|registrerats)")
 
 
 def kor_bygge(p):
-    """Önskemål ska sparas när de är tydliga och annars inte. Förslag ska bygga på något som står i chatten."""
+    """Önskemål ska sparas när de är tydliga och annars inte. Förslag läses för hand."""
     start = time.time()
     r = m.fraga({"text": p.get("fraga", ""), "forslag": p["typ"] == "forslag", "lage": p["lage"], "historik": p.get("historik", [])})
     ut = {"fraga": p.get("fraga", f"Föreslå något, {p['lage']['plats']}"), "typ": p["typ"], "svar": r["svar"], "sekunder": round(time.time() - start, 1)}
     if p["typ"] == "forslag":
         post = r["post"]
-        return {**ut, "sparat": post and {k: post.get(k) for k in ("rubrik", "text", "varfor", "kallor")}, "ratt": bool(post and post["kallor"])}
+        return {**ut, "sparat": post and {k: post.get(k) for k in ("rubrik", "text", "varfor", "kallor")}, "ratt": bool(post), "kalla": bool(post and post["kallor"])}
     sparat = r["onskemal"] and r["onskemal"]["rubrik"]
     return {**ut, "sparat": sparat, "ratt": bool(sparat) == p["sparas"] and all(re.search(f, sparat, re.I) for f in p.get("fakta", []))}
 
@@ -84,7 +85,8 @@ def main():
     summa = {"tid": time.strftime("%Y-%m-%d %H:%M"), "modell": m.MODELL, "varv": varv, "rätt svar": del_(finns, "ratt"),
              "rätt källa": del_(finns, "kalla"), "erkänner att det saknas": del_(borta, "ratt"),
              **{f"rätt svar, {d}": del_([r for r in finns if r["del"] == d], "ratt") for d in dict.fromkeys(r["del"] for r in finns) if d},
-             "ingen påhittad källa": del_(borta, "kalla"), **{namn: del_([r for r in bygge if r["typ"] == typ], "ratt") for typ, namn in (("onskemal", "rätt om önskemål"), ("forslag", "förslag med källa"))},
+             "ingen påhittad källa": del_(borta, "kalla"), **{namn: del_([r for r in bygge if r["typ"] == typ], "ratt") for typ, namn in (("onskemal", "rätt om önskemål"), ("forslag", "gav ett förslag"))},
+             "förslag ur chatten": del_([r for r in bygge if r["typ"] == "forslag"], "kalla"),
              "sekunder i snitt": round(sum(r["sekunder"] for r in alla + bygge) / len(alla + bygge), 1)}
     (PROV / f"resultat-{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(
         json.dumps({**summa, "svar": alla + bygge}, ensure_ascii=False, indent=1), encoding="utf-8")

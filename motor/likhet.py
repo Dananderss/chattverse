@@ -1,7 +1,7 @@
 """Söker efter innebörd i chatten, så att "hamburgare" hittar "whopper". Modellen bge-m3 körs lokalt i Ollama.
 
-Vektorerna räknas ut en gång per avsnitt och sparas i ../privat/medhjalpare/vektorer.bin. Växer chatten räknas
-bara de nya avsnitten. Saknas modellen fungerar den vanliga sökningen ändå.
+Vektorerna räknas ut en gång per bit om några meddelanden och sparas i ../privat/medhjalpare/vektorer.bin. Växer chatten räknas
+bara de nya bitarna. Saknas modellen fungerar den vanliga sökningen ändå.
 """
 
 import hashlib
@@ -12,7 +12,7 @@ from array import array
 
 MODELL = "bge-m3"
 MATT = 1024
-SKUREN = 1600   # tecken per avsnitt
+SKUREN = 1200   # tecken per bit
 
 
 class Likhet:
@@ -28,7 +28,9 @@ class Likhet:
             ut.append(array("f", [x / langd for x in v]))
         return ut
 
-    def forbered(self, texter, vid_steg=lambda klart, alla: None):
+    def forbered(self, texter, hor_till, vid_steg=lambda klart, alla: None):
+        """hor_till är numret på avsnittet som varje text kommer ur."""
+        self.hor_till = hor_till
         nycklar = [hashlib.sha1(t[:SKUREN].encode()).hexdigest() for t in texter]
         kanda = {}
         if self.fil.is_file() and self.nycklar.is_file():
@@ -37,9 +39,9 @@ class Likhet:
             if len(data) == len(gamla) * MATT:
                 kanda = {k: data[i * MATT:(i + 1) * MATT] for i, k in enumerate(gamla)}
         nya = [i for i, k in enumerate(nycklar) if k not in kanda]
-        for a in range(0, len(nya), 32):
-            bit = nya[a:a + 32]
-            for i, v in zip(bit, self._bygg_in([texter[i][:SKUREN] or " " for i in bit])):
+        for a in range(0, len(nya), 64):
+            bit = nya[a:a + 64]
+            for i, v in zip(bit, self._bygg_in([texter[i][:SKUREN] or " " for i in bit], options={"num_gpu": 99})):
                 kanda[nycklar[i]] = v
             vid_steg(a + len(bit), len(nya))
         self.rader = [kanda[k] for k in nycklar]
@@ -48,7 +50,6 @@ class Likhet:
                 tmp = fil.with_suffix(fil.suffix + ".tmp")
                 tmp.write_bytes(data)
                 os.replace(tmp, fil)
-        self.rader = [v.tolist() for v in self.rader]
         self.redo = True
 
     def sok(self, text, antal=60):
@@ -56,5 +57,7 @@ class Likhet:
         if not self.redo:
             return []
         v = self._bygg_in([text], options={"num_gpu": 0}, keep_alive="30m")[0].tolist()
-        poang = [math.sumprod(v, r) for r in self.rader]
-        return sorted(range(len(poang)), key=poang.__getitem__, reverse=True)[:antal]
+        bast = {}
+        for nr, r in zip(self.hor_till, self.rader):
+            bast[nr] = max(math.sumprod(v, r), bast.get(nr, -1))
+        return sorted(bast, key=bast.__getitem__, reverse=True)[:antal]

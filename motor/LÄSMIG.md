@@ -85,7 +85,10 @@ Motorn fungerar även utan: `python server.py --utan-gemma`. En annan modell vä
 - Varje kort visar hur det går hos Claude: väntar, pågår, byggt eller blir inte av. Claude ändrar det med
   `python medhjalpare.py besked F001 pagar "Kommentar"`, och `python medhjalpare.py lista` visar det som återstår.
 - `../privat/medhjalpare/ATERKOPPLING.md` är Claudes omdömen, som Mäklaren läser före varje nytt förslag. Ett förslag
-  som inte bygger på något i chatten sparas inte.
+  får vara Mäklarens egen idé. Då står det på kortet, tillsammans med motiveringen, och du avgör om det ska byggas.
+- `python medhjalpare.py motivera F001 "Frågan"` ber Mäklaren förklara ett förslag. Frågan och svaret syns på kortet.
+- Behöver ett långt jobb grafikkortet pausas Mäklaren av filen `../privat/medhjalpare/upptagen.txt`. Texten i filen
+  visas i panelen. Ta bort filen när jobbet är klart. Den slutar gälla av sig själv efter fyra timmar.
 - `python prova_maklaren.py` mäter svaren mot frågorna i `../privat/medhjalpare/prov/prov.json` och sparar resultatet där.
 - "Föreslå något" ger ett förslag som du godkänner, ratar, sparar till senare eller kommenterar.
 - "Ta en bild" (P) tar en bild som du kan rita på och skicka till Mäklaren eller till Claude.
