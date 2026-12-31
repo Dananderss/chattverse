@@ -24,6 +24,7 @@ FAR_SKICKA = {"/api/fraga", "/api/sok", "/api/figur", "/api/narvaro", "/api/minn
               "/api/till-claude", "/api/svar", "/api/byggsvar"}
 FAR_BYGGA = re.compile(r"/api/andra|/api/versioner/.+")
 STORST = 200_000   # tecken i en förfrågan från gästen
+TEXTTAK = 20_000   # tecken i en text som gästen sparar
 
 LAS = threading.Lock()
 server = None
@@ -194,9 +195,45 @@ def kakan(huvud):
 
 
 def far(metod, vag):
+    if ".." in re.split(r"[/\\]", vag):   # /js/../karta.html är inte en fil i js
+        return False
     if FAR_BYGGA.fullmatch(vag):
         return bygg
     return bool(FAR_LASA.fullmatch(vag)) if metod == "GET" else vag in FAR_SKICKA
+
+
+def _tal(x, tak):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and abs(x) <= tak
+
+
+def kontrollera_bygge(andringar):
+    """Ett objekt som webbläsaren inte kan rita skulle hindra hela världen från att starta."""
+    for a in andringar:
+        o, id_ = a["efter"], a["id"]
+        if not isinstance(id_, str) or not 0 < len(id_) <= 120 or id_ == "__proto__":
+            raise ValueError("Ogiltigt id")
+        if o is None:
+            continue
+        if not isinstance(o, dict) or not isinstance(o.get("typ"), str) or not isinstance(o.get("namn", ""), str):
+            raise ValueError("Objektet har fel typ eller namn")
+        for k, tak in (("pos", 1e5), ("storlek", 2000)):
+            v = o.get(k)
+            if k == "storlek" and v is None and o["typ"] == "modell":   # tar storleken ur katalogen
+                continue
+            if not isinstance(v, list) or len(v) != 3 or not all(_tal(x, tak) for x in v):
+                raise ValueError(f"Objektet har fel {k}")
+
+
+def ren_figur(f):
+    """Gästens figur ritas hos Dan, så bara det som går att välja i redigeraren följer med."""
+    if not isinstance(f, dict):
+        raise ValueError("Figuren går inte att spara")
+    ut = {k: v for k, v in f.items() if k in ("farg", "hud", "harfarg", "byxfarg", "flygfarg", "textur", "frisyr", "flyg")
+          and isinstance(v, str) and len(v) <= 60}
+    ut |= {k: min(tak, max(golv, f[k])) for k, golv, tak in (("bredd", 0.7, 1.5), ("huvudstorlek", 0.5, 2.5)) if _tal(f.get(k), math.inf)}
+    if isinstance(f.get("tillbehor"), dict):
+        ut["tillbehor"] = {k: v for k, v in list(f["tillbehor"].items())[:20] if isinstance(v, str) and len(k) <= 20 and len(v) <= 20}
+    return ut
 
 
 def _figurlagen(d):
