@@ -27,6 +27,8 @@ och F ändrar storlek.
 - Pilen ↺ vid ett ändrat värde återställer det till standard. För objektets egen färg gäller i stället färgen
   när du markerade det. Avsnittet "Återställ" tar tillbaka hela objektet, även till tidigare starter av motorn.
 - Decimaltecknet på siffertangenterna flyger till det markerade.
+- C öppnar "Min figur", där du ändrar kroppen i spelläget och det flygande huvudet i byggläget. V visar dig bakifrån.
+  Utseendet sparas i `../privat/spelare.json`.
 - "Hitta objekt" är delat i kategorier. Kategorin väljs automatiskt men går att byta på varje objekt.
 - Mark och gator är låsta, så att man inte råkar ta tag i dem. Hitta dem i listan.
 - "Rita texturer" öppnar ett enkelt ritprogram. En sparad textur sätts på det markerade objektet.

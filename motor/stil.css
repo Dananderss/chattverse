@@ -132,3 +132,8 @@ body:has(#maklare:not([hidden])) #replik{max-width:max(280px,calc(100vw - 680px)
 .medtillbaka{display:flex;gap:4px;min-width:0}
 .medtillbaka>:first-child{flex:1}
 .tillbaka{padding:0 8px}
+#jag{position:fixed;right:0;top:0;bottom:0;width:290px;overflow:auto;padding:14px;background:#f6f4ef;display:flex;flex-direction:column;gap:11px;z-index:3}
+#jag header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+#jag fieldset{display:flex;flex-direction:column;gap:7px;margin-bottom:11px}
+.jag #duk{cursor:grab}
+.jag #sikte{display:none}

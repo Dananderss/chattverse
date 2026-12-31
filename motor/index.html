@@ -29,6 +29,8 @@
       <tr><td><kbd>Mellanslag</kbd></td><td>hoppa</td></tr>
       <tr><td><kbd>E</kbd></td><td>lyssna på en dialog, nästa replik</td></tr>
       <tr><td><kbd>Q</kbd></td><td>pausa dialogen</td></tr>
+      <tr><td><kbd>V</kbd></td><td>se dig själv bakifrån</td></tr>
+      <tr><td><kbd>C</kbd></td><td>ändra din figur</td></tr>
       <tr><td><kbd>Tab</kbd></td><td>byggläge på och av</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>släpp musen</td></tr>
     </table>
@@ -55,6 +57,7 @@
     <input type="range" id="tid" min="0" max="24" step="0.05">
     <label class="kryss"><input type="checkbox" id="tidstopp"> Stoppa tiden</label>
   </fieldset>
+  <button id="jagknapp" title="C">Min figur</button>
   <button id="maklarknapp" title="M">Mäklaren</button>
   <div class="rad"><button id="manusknapp">Dialoger</button><button id="rita">Rita texturer</button></div>
 </aside>
@@ -78,6 +81,13 @@
     <textarea id="mtext" rows="2" placeholder="Fråga om chatten eller bygget" aria-label="Skriv till Mäklaren"></textarea>
     <div class="rad"><button type="button" id="mclaude" title="Sparas i loggen">Till Claude</button><button id="mfraga" class="pa">Fråga Mäklaren</button></div>
   </form>
+</aside>
+
+<aside id="jag" hidden>
+  <header><b>Min figur</b><button id="jagstang" title="C">Klar</button></header>
+  <button id="jagvy"></button>
+  <div id="jagfalt"></div>
+  <p id="jagstatus" class="svag" role="status"></p>
 </aside>
 
 <dialog id="foto">

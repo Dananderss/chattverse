@@ -24,7 +24,7 @@ export class Spelare {
   }
   // sida, upp och fram räknat från kameran
   flytta(s, u, f) { this.pos.add(new THREE.Vector3(s, u, -f).applyEuler(new THREE.Euler(this.lut, this.vrid, 0, 'YXZ'))); }
-  tittar() { return this.flyger ? this.drar : !this.haller && document.pointerLockElement === this.duk; }
+  tittar() { return !this.fryst && (this.flyger ? this.drar : !this.haller && document.pointerLockElement === this.duk); }
   titta(dx, dy) {
     this.vrid -= dx * 0.0022;
     this.lut = THREE.MathUtils.clamp(this.lut - dy * 0.0022, -1.55, 1.55);
@@ -32,6 +32,7 @@ export class Spelare {
   stallTill(pos, vrid) { this.pos.fromArray(pos); this.vrid = THREE.MathUtils.degToRad(vrid || 0); this.lut = 0; this.fart = 0; this.hast.set(0, 0, 0); }
 
   uppdatera(dt) {
+    if (this.fryst) dt = 0;   // medan man ändrar sin figur
     const t = this.tangent, ner = c => t.has(c) ? 1 : 0;
     const fram = ner('KeyW') + ner('ArrowUp') - ner('KeyS') - ner('ArrowDown'), sida = ner('KeyD') + ner('ArrowRight') - ner('KeyA') - ner('ArrowLeft');
     const snabb = t.has('ShiftLeft') || t.has('ShiftRight');

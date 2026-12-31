@@ -29,6 +29,7 @@ DIALOGER = PRIVAT / "dialoger"
 VARLD = HAR / "varld.json"
 TEXTURER = HAR / "texturer"
 KOPIOR = HAR / "sakerhetskopior"
+SPELARE = PRIVAT / "spelare.json"   # hur spelarnas figurer ser ut
 PORT = int(os.environ.get("VERSE_PORT", 8765))
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -140,12 +141,27 @@ def spara_textur(namn, png):
     return {"ok": True}
 
 
+def las_spelare():
+    return las_json(SPELARE) if SPELARE.is_file() else {}
+
+
+def spara_figur(namn, figur):
+    if not isinstance(figur, dict) or len(json.dumps(figur)) > 4000:
+        raise ValueError("Figuren går inte att spara")
+    with LAS:
+        alla = las_spelare()
+        alla[namn] = figur
+        ersatt(SPELARE, json.dumps(alla, ensure_ascii=False, indent=1).encode("utf-8"))
+    return {"ok": True}
+
+
 def exempel():
     return las_json(EXEMPEL) if EXEMPEL.is_file() else {"media": {}}
 
 
 class Svar(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    vem = "Dan"
 
     def log_message(self, *_):
         pass
@@ -209,6 +225,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, {"dialoger": las_dialoger(), "media": {
                     k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
                     for k, v in e["media"].items()}})
+            elif vag == "/api/jag":
+                self.skicka(200, {"namn": self.vem, "gast": False, "figur": las_spelare().get(self.vem, {})})
             elif vag.startswith("/api/versioner/"):
                 self.skicka(200, versioner(vag[15:]))
             elif vag == "/api/medhjalpare":
@@ -250,6 +268,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, spara_textur(data["namn"], data["png"]))
             elif self.path == "/api/dialog":
                 self.skicka(200, spara_dialog(data["namn"], data["text"], data["fore"]))
+            elif self.path == "/api/figur":
+                self.skicka(200, spara_figur(self.vem, data["figur"]))
             elif self.path == "/api/fraga":
                 self.skicka(200, medhjalpare.fraga(data))
             elif self.path == "/api/svar":
