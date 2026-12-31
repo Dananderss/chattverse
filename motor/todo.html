@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="sv">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dan, todo-lista</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:#f5f4ee;--kort:#fff;--text:#1d1d1b;--svag:#5f5d57;--linje:#d8d5ca;--lank:#1f55c4}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1d1f;--kort:#26292c;--text:#eee;--svag:#aaa;--linje:#3c4044;--lank:#8fb4ff}}
+body{font:16px/1.5 system-ui;margin:0 auto;padding:1.5rem 1rem 4rem;max-width:780px;background:var(--bg);color:var(--text)}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:2rem 0 .6rem}.svag{color:var(--svag);font-size:.9rem}
+article{background:var(--kort);border:1px solid var(--linje);border-radius:10px;padding:.9rem 1rem;margin:.6rem 0}
+article.klar{opacity:.65}
+.topp{display:flex;gap:.7rem;align-items:flex-start;font-weight:600;font-size:1.05rem;cursor:pointer}.topp input{width:1.25rem;height:1.25rem;margin:.15rem 0 0;flex:none}
+article p{margin:.4rem 0;white-space:pre-line}
+.rad{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+a{color:var(--lank)}.rad a,button{font:inherit;padding:.35rem .8rem;border:1px solid var(--linje);border-radius:7px;background:var(--bg);color:var(--lank);text-decoration:none;cursor:pointer}
+form{display:flex;gap:.5rem;align-items:flex-end;margin-top:.6rem}textarea{flex:1;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--linje);border-radius:7px;padding:.4rem .6rem;min-height:2.4rem;resize:vertical;field-sizing:content}
+.svar{border-left:3px solid var(--linje);padding-left:.7rem}
+#status{position:sticky;bottom:0;background:var(--bg);padding:.4rem 0;min-height:1.4rem}
+</style>
+<h1>Dan, todo-lista</h1>
+<p class="svag">Bocka av och svara direkt här. Claude läser svaren. <a href="/lankar">Alla uppslag och bilder</a></p>
+<main></main>
+<div id="status" role="status" class="svag"></div>
+<script type="module">
+const el = (n, e = {}, ...b) => { const x = Object.assign(document.createElement(n), e); x.append(...b); return x; };
+const status = t => { document.getElementById('status').textContent = t; };
+async function hamta(vag, data) {
+  const s = await fetch(vag, data && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }), d = await s.json();
+  if (!s.ok) throw new Error(d.fel); return d;
+}
+const prova = async f => { try { await f(); } catch (e) { status(e instanceof TypeError ? 'Ingen kontakt med servern. Öppna listan med filen i ChattArkiv igen.' : e.message); } };
+let nyckel = '', port = 8791;
+const DELAR = [['vantar', 'Väntar på dig'], ['vanta-med', 'Vänta med'], ['klart', 'Klart']];
+
+// Öppnar staden vid en figur eller en plats, och startar den först om det behövs. Fönstret öppnas direkt, annars stoppar webbläsaren det.
+async function gaTill(till) {
+  const f = window.open('about:blank'), adress = `http://localhost:${port}/?ga=${encodeURIComponent(till)}`;
+  let d = await hamta('/api/todo');
+  if (!d.staden) {
+    status('Startar nya staden …'); await hamta('/api/oppna', { vad: 'nya-staden', tyst: true });
+    for (let i = 0; i < 40 && !d.staden; i++) { await new Promise(r => setTimeout(r, 750)); d = await hamta('/api/todo'); }
+    if (!d.staden) { f?.close(); return status('Staden startade inte. Prova knappen "Starta nya staden", eller säg till Claude.'); }
+  }
+  status(''); if (f) f.location = adress; else location = adress;
+}
+function kort(p) {
+  const text = el('textarea', { placeholder: 'Skriv ett svar', ariaLabel: `Svar på ${p.rubrik}`, rows: 1 });
+  const skicka = () => prova(async () => { if (!text.value.trim()) return text.focus(); const t = text.value; text.value = ''; try { rita(await hamta('/api/todo', { id: p.id, text: t })); status('Svaret är sparat.'); } catch (e) { text.value = t; throw e; } });
+  text.onkeydown = e => { if (e.key === 'Enter' && e.ctrlKey) skicka(); };
+  const rad = el('div', { className: 'rad' }, ...(p.stad ? [el('button', { textContent: 'Gå dit i nya staden', onclick: () => prova(() => gaTill(p.stad)) })] : []),
+    ...p.lankar.map(l => el('a', { href: l.till, target: '_blank', rel: 'noopener', textContent: l.text })),
+    ...p.oppna.map(o => el('button', { textContent: o.text, onclick: () => prova(async () => { await hamta('/api/oppna', { vad: o.vad }); status('Öppnas på datorn.'); }) })));
+  const a = el('article', { className: p.klart || p.status === 'klart' ? 'klar' : '' },
+    el('label', { className: 'topp' }, el('input', { type: 'checkbox', checked: p.klart || p.status === 'klart', onchange: e => prova(async () => { rita(await hamta('/api/todo', { id: p.id, klart: e.target.checked })); status('Sparat.'); }) }), p.rubrik),
+    ...(p.text ? [el('p', { textContent: p.text })] : []), ...(rad.childElementCount ? [rad] : []),
+    ...p.svar.map(s => el('p', { className: 'svar' }, el('span', { className: 'svag', textContent: `Du svarade ${s.tid}\n` }), s.text)),
+    el('form', { onsubmit: e => { e.preventDefault(); skicka(); } }, text, el('button', { textContent: 'Spara svar' })));
+  a.id = p.id; return a;
+}
+function rita(d) {
+  port = d.port; const ny = JSON.stringify(d.punkter); if (ny === nyckel) return; nyckel = ny;
+  const kvar = new Map([...document.querySelectorAll('article')].map(a => [a.id, a.querySelector('textarea').value]));
+  const del = p => p.klart ? 'klart' : p.status;
+  document.querySelector('main').replaceChildren(...DELAR.flatMap(([k, namn]) => { const har = d.punkter.filter(p => del(p) === k); return har.length ? [el('h2', { textContent: `${namn} (${har.length})` }), ...har.map(kort)] : []; }));
+  if (!d.punkter.length) document.querySelector('main').append(el('p', { textContent: 'Listan är tom just nu.' }));
+  for (const [id, v] of kvar) if (v) { const t = document.getElementById(id)?.querySelector('textarea'); if (t) t.value = v; }
+}
+// Nya punkter syns av sig själva, men inte medan man skriver.
+const las = () => prova(async () => { if (document.activeElement?.tagName !== 'TEXTAREA') rita(await hamta('/api/todo')); });
+await las(); if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); setInterval(() => { if (!document.hidden) las(); }, 15000);
+</script>
+</html>

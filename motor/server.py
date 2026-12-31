@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import beskar
 import bilder
 import comfy
 import gast
@@ -29,6 +30,7 @@ import lankar
 import medhjalpare
 import privatvarld
 import suggan
+import todo
 import uppslag
 import vader
 
@@ -268,6 +270,16 @@ class Svar(BaseHTTPRequestHandler):
             elif m := re.fullmatch(r"/bild/0*(\d{1,8})", vag):   # en kort länk till en bild i chatten
                 fil = lankar.bild(int(m[1]))
                 self.skicka_fil(PRIVAT / "chatt" / fil) if fil else self.skicka(404, {"fel": "Bilden finns inte"})
+            elif vag == "/todo/":
+                self.skicka_fil(HAR / "todo.html")
+            elif vag == "/croppa/":
+                self.skicka_fil(HAR / "croppa.html")
+            elif vag == "/api/croppa":
+                self.skicka(200, beskar.album())
+            elif vag == "/api/bildspel":
+                self.skicka(200, beskar.bildspel())
+            elif vag == "/api/todo":
+                self.skicka(200, todo.las())
             elif vag == "/lankar":
                 self.skicka_sida(lankar.lista())
             elif m := re.fullmatch(r"/uppslag/([\wåäö-]+)", vag):
@@ -294,9 +306,9 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, {"status": comfy.status, "poster": comfy.lista()[:60]})
             elif m := re.fullmatch(r"/api/skapat/(S\d{3,6})\.png", vag):
                 self.skicka_fil(comfy.MAPP / f"{m[1]}.png")
-            elif vag.startswith(("/media/chatt/", "/media/bilder/", "/chatt/")):
+            elif vag.startswith(("/media/chatt/", "/media/bilder/", "/media/beskuret/", "/chatt/")):
                 mapp, namn = vag.removeprefix("/media").split("/", 2)[1:]
-                fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER}[mapp] / Path(namn).name
+                fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER, "beskuret": beskar.mapp() / "bilder"}[mapp] / Path(namn).name
                 # Bara bild, ljud och video. Delade html-filer ska aldrig köras på motorns adress.
                 if MIME.get(fil.suffix.lower(), "").split("/")[0] not in ("image", "audio", "video"):
                     return self.skicka(403, {"fel": "Filtypen visas inte"})
@@ -357,6 +369,13 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.fraga(data, self.vem))
             elif self.path == "/api/sok":
                 self.skicka(200, medhjalpare.arkiv(str(data.get("text", "")), data.get("typ"), int(data.get("fran", 0))))
+            elif self.path == "/api/croppa":
+                self.skicka(200, beskar.andra(data))
+            elif self.path in ("/api/todo", "/api/oppna"):
+                # Startar program på datorn, så här räcker det inte att avsändaren saknas: anropet måste komma från motorns egen sida.
+                if self.gast or not self.headers.get("Origin") or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+                    return self.skicka(403, {"fel": "Bara från motorns egen sida"})
+                self.skicka(200, todo.spara(str(data["id"]), data.get("klart"), data.get("text", "")) if self.path == "/api/todo" else todo.oppna(data["vad"], bool(data.get("tyst"))))
             elif self.path == "/api/suggan":
                 self.skicka(200, suggan.gor(data["gor"]))
             elif self.path == "/api/narvaro":
