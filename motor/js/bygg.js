@@ -320,6 +320,8 @@ export class Bygg {
     else if (o.typ === 'skarm') barn.push(rad('Ramens färg', farg('farg', '#3a3a3a')));
     else barn.push(avsnitt(o.typ === 'figur' ? 'Tygets material' : 'Material', o.typ !== 'figur', ...(o.typ === 'figur' ? [] : [rad('Färg', farg('farg', '#b8b8b8')), rad('Textur', val('textur', texturer, 'Ingen'))]), rad('Förval', forval()),
       reglage('Roughness', 'roughness', o.typ === 'modell' ? this.varld.modeller.grov(o.modell) : 1), reglage('Metallic', 'metallic', 0), reglage('Opacitet', 'alpha', 1), reglage('Emission', 'emission', 0, 5)));
+    if (o.typ === 'hus') barn.push(avsnitt('Insidan', true, rad('Färg inne', farg('insida.farg', o.insida?.textur ? '#ffffff' : o.farg || '#b8b8b8')), rad('Textur inne', val('insida.textur', texturer, 'Ingen')),
+      el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.insida?.list, onchange: e => satt('insida.list', e.target.checked ? '#efece4' : null) }), 'Golvlister'), ...(o.insida?.list ? [farg('insida.list', '#efece4')] : []))));
     if (o.typ === 'hus') barn.push(avsnitt('Fönster', true, rad('Glasets färg', farg('fonster.farg', FONSTER.farg)), rad('Förval', forval('fonster')), reglage('Opacitet', 'fonster.alpha', FONSTER.alpha), reglage('Roughness', 'fonster.roughness', FONSTER.roughness), reglage('Metallic', 'fonster.metallic', FONSTER.metallic)));
 
     const kat = el('input', { value: o.kategori ?? '', placeholder: kategori({ ...o, kategori: '' }, id), onchange: e => satt('kategori', e.target.value.trim()) }); kat.setAttribute('list', 'kategorier');

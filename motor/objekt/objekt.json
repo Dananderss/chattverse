@@ -4,6 +4,7 @@
   "dator": {"namn": "Dator med skärm", "kategori": "Föremål", "storlek": [0.55, 0.505, 0.651], "farg": "#dadada", "bilder": ["Bild"], "hinder": null},
   "kassaapparat": {"namn": "Kassaapparat", "kategori": "Föremål", "storlek": [0.42, 0.478, 0.458], "farg": "#7d8b8f", "bilder": [], "hinder": null},
   "miniraknare": {"namn": "Miniräknare", "kategori": "Föremål", "storlek": [0.2, 0.183, 0.274], "farg": "#d8d2c0", "bilder": [], "hinder": []},
+  "snurra": {"namn": "Snurra med kort", "kategori": "Föremål", "storlek": [0.176, 0.207, 0.202], "farg": "#26282c", "bilder": [], "hinder": []},
   "bokhylla": {"namn": "Bokhylla med pärmar", "kategori": "Möbler och inredning", "storlek": [2.0, 2.2, 0.36], "farg": "#8a6446", "bilder": [], "hinder": null},
   "lp-bank": {"namn": "Bänk med LP-skivor", "kategori": "Möbler och inredning", "storlek": [2.4, 1.102, 0.688], "farg": "#8a6446", "bilder": [], "hinder": null},
   "lp-rengorare": {"namn": "LP-rengörare", "kategori": "Föremål", "storlek": [0.51, 0.223, 0.36], "farg": "#2b2d31", "bilder": [], "hinder": []},

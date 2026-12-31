@@ -286,17 +286,28 @@ const BYGG = {
   },
   yta(g, o, id) { this.lada(g, id, this.matAv(o), o.storlek, [0, 0, 0]); },
   hus(g, o, id) {
-    const [b, h, d] = o.storlek, t = 0.3, m = this.matAv(o), glas = this.material.glasruta(o.fonster), golv = this.mat('#8d877c'), tak = this.mat('#5c5a58');
+    const [b, h, d] = o.storlek, t = 0.3, ute = this.matAv(o), glas = this.material.glasruta(o.fonster), golv = this.mat('#8d877c'), tak = this.mat('#5c5a58');
     const db = Math.min(2.4, b * 0.5), dh = Math.min(2.6, h * 0.8), sida = (b - db) / 2;
+    // Utan egen insida ser väggarna likadana ut på båda sidor. Sidorna i en låda: höger, vänster, upp, ner, fram, bak.
+    const inne = o.insida?.farg || o.insida?.textur ? this.mat(o.insida.farg || '#ffffff', o.insida.textur) : null;
+    const vagg = sida => inne ? [0, 1, 2, 3, 4, 5].map(i => i === sida ? inne : ute) : ute, m = vagg(5);
     this.lada(g, id, golv, [b, 0.1, d], [0, 0, 0]);
-    this.lada(g, id, m, [b, h, t], [0, 0, -d / 2 + t / 2]);
+    this.lada(g, id, vagg(4), [b, h, t], [0, 0, -d / 2 + t / 2]);
     for (const s of [-1, 1]) {
-      this.lada(g, id, m, [t, h, d - 2 * t], [s * (b - t) / 2, 0, 0]);
+      this.lada(g, id, vagg(s < 0 ? 0 : 1), [t, h, d - 2 * t], [s * (b - t) / 2, 0, 0]);
       if (sida > 2.2) this.vaggMedFonster(g, id, m, sida, h, t, s * (db + sida) / 2, d / 2 - t / 2, glas);
       else this.lada(g, id, m, [sida, h, t], [s * (db + sida) / 2, 0, d / 2 - t / 2]);
     }
     this.lada(g, id, m, [db, h - dh, t], [0, dh, d / 2 - t / 2]);
     this.lada(g, id, tak, [b + 0.4, 0.25, d + 0.4], [0, h, 0]);
+    if (o.insida?.list) {
+      const l = this.mat(o.insida.list), lh = 0.14, lt = 0.03, z = d / 2 - t - lt / 2, x = b / 2 - t - lt / 2;
+      this.lada(g, id, l, [b - 2 * t, lh, lt], [0, 0.1, -z], false);
+      for (const s of [-1, 1]) {
+        this.lada(g, id, l, [lt, lh, d - 2 * t], [s * x, 0.1, 0], false);
+        this.lada(g, id, l, [sida - t, lh, lt], [s * (db + sida - t) / 2, 0.1, z], false);
+      }
+    }
   },
   lykta(g, o, id) {
     const [b, h] = o.storlek;

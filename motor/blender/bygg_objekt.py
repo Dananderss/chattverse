@@ -190,6 +190,25 @@ def miniraknare():
     lada(0.065, 0.003, 0.11, (0, 0.09, 0.07), vit(), (-15, 0, 0), 0)
 
 
+def snurra():
+    """Ett kortställ att snurra på, som en Rolodex."""
+    f = farg("#26282c", 0.45)
+    lada(0.17, 0.15, 0.015, (0, 0, 0), f)
+    for s in (-1, 1):
+        lada(0.008, 0.03, 0.115, (s * 0.07, 0, 0.01), stal(), fas=0.002)
+        rund(0.02, 0.018, (s * 0.079 - 0.009, 0, 0.115), svart(), (0, 90, 0), 16)
+    rund(0.02, 0.13, (-0.065, 0, 0.115), svart(), (0, 90, 0), 16)
+    flik = ["#c94f3d", "#e0a83a", "#4f8a5b", "#3f6fa3"]
+    for i in range(34):                                   # korten sitter tätt, med en öppning där man läser
+        a = 28 + i * 304 / 33
+        v = math.radians(a)
+        y, z = -math.sin(v), math.cos(v)
+        lada(0.105, 0.0012, 0.07, (0, y * 0.022, 0.115 + z * 0.022), mat("Kort", "#f1ead8", 0.8), (a, 0, 0), 0)
+        if i % 4 == 1:
+            c = flik[i // 4 % 4]
+            lada(0.022, 0.0016, 0.012, (-0.036 + (i // 4 % 4) * 0.024, y * 0.092, 0.115 + z * 0.092), mat("Flik " + c, c, 0.7), (a, 0, 0), 0)
+
+
 def bokhylla():
     f, slump = farg("#8a6446", 0.6), random.Random(4)
     B, H, D = 2.0, 2.2, 0.36
@@ -470,6 +489,7 @@ ALLA = {
     "dator": (dator, "Dator med skärm", "Föremål", None),
     "kassaapparat": (kassaapparat, "Kassaapparat", "Föremål", None),
     "miniraknare": (miniraknare, "Miniräknare", "Föremål", []),
+    "snurra": (snurra, "Snurra med kort", "Föremål", []),
     "bokhylla": (bokhylla, "Bokhylla med pärmar", "Möbler och inredning", None),
     "lp-bank": (lp_bank, "Bänk med LP-skivor", "Möbler och inredning", None),
     "lp-rengorare": (lp_rengorare, "LP-rengörare", "Föremål", []),

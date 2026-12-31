@@ -90,6 +90,10 @@ Under "Lägg till" ligger de färdiga objekten med bild, sorterade i kategorier.
 allt annat. Tavlor, fotokollaget och datorn har avsnittet "Bild", där du väljer en textur till ramen. Hur nya
 objekt byggs står i `objekt/LÄSMIG.md`.
 
+## Insidan på hus
+
+Ett hus kan ha en egen yta på insidan. Markera huset och välj färg, textur och golvlister under "Insidan". I `varld.json` heter det `"insida": {"farg": "#ffffff", "textur": "vit-puts", "list": "#efece4"}`. Utan `insida` ser väggarna likadana ut på båda sidor.
+
 ## Skapa texturer
 
 Markera något, öppna Mäklaren och välj "Skapa". Skriv vad du vill ha, på svenska. Gemma skriver beställningen och
