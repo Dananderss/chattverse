@@ -4,6 +4,7 @@ import { Himmel } from './himmel.js';
 import { Spelare, skriver } from './spelare.js';
 import { Dialog } from './dialog.js';
 import { Bygg } from './bygg.js';
+import { Byggpanel } from './byggpanel.js';
 import { Maklare, Foto } from './maklare.js';
 import { Manus } from './manus.js';
 import { Rita } from './rita.js';
@@ -64,6 +65,7 @@ function byggLage(pa) {
   jag.redigera(false); igang = andra.igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; spelare.hast.set(0, 0, 0); bygg.vaxla(pa); maklare.byggLage(pa);
   if (pa) document.exitPointerLock?.(); else { spelare.pos.y = Math.min(spelare.pos.y, 60); las(); }
 }
+new Byggpanel(bygg);   // efter gästkollen, så att panelen vet vem som bygger
 $('ga').onclick = () => {
   gaIn(); if (!jag.fraga) return;
   jag.fraga = false; byggfraga((far, val) => { if (far) andra.vidBygg(true); else if (val === 'egen') sagTill('Dan får se ditt svar.', 5000); });
