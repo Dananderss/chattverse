@@ -43,6 +43,14 @@ def _rad(text, tak=2000):
     return " ".join(str(text).split())[:tak]
 
 
+def _hel(text, tak=4000):
+    """Som _rad, men säger ifrån i stället för att kapa det någon har skrivit."""
+    ut = _rad(text, None)
+    if len(ut) > tak:
+        raise ValueError(f"Texten är {len(ut)} tecken, men högst {tak} får plats: {ut[:40]}…")
+    return ut
+
+
 def _lista(text):
     return [x for x in (_rad(d, 60) for d in str(text).split(",")) if x]
 
@@ -116,16 +124,18 @@ def _id(namn):
 
 def _stada(p):
     def ant(a):
-        return {"vem": _rad(a.get("vem", ""), 30), "tid": str(a.get("tid", ""))[:10], "text": _rad(a["text"])}
-    namn = _rad(p["namn"], 60)
+        return {"vem": _rad(a.get("vem", ""), 30), "tid": str(a.get("tid", ""))[:10], "text": _hel(a["text"])}
+    namn = _hel(p["namn"], 60)
     if not namn:
         raise ValueError("Uppslaget behöver ett namn")
+    if len(str(p["text"])) > 20000:
+        raise ValueError("Beskrivningen är för lång, högst 20 000 tecken får plats")
     return {"namn": namn, "typ": p["typ"] if p["typ"] in TYPER else TYPER[0],
             "status": p["status"] if p["status"] in STATUS else STATUS[0],
-            **{k: [ord_ for x in p[k] if (ord_ := _rad(x, 60).replace(",", " "))] for k in LISTOR}, "objekt": _rad(p["objekt"], 60),
+            **{k: [ord_ for x in p[k] if (ord_ := _hel(x, 60).replace(",", " "))] for k in LISTOR}, "objekt": _hel(p["objekt"], 60),
             # Rubriker och fältnamn i fritexten skulle annars läsas som något annat nästa gång.
-            "text": re.sub(r"^(#+) ", r" \1 ", re.sub(rf"\A({'|'.join(FALT)}):", r"\1 :", str(p["text"]).strip(), flags=re.I), flags=re.M)[:20000],
-            "kallor": [{"tid": str(k.get("tid", ""))[:16], "text": _rad(k["text"], 600)} for k in p["kallor"] if _rad(k["text"])],
+            "text": re.sub(r"^(#+) ", r" \1 ", re.sub(rf"\A({'|'.join(FALT)}):", r"\1 :", str(p["text"]).strip(), flags=re.I), flags=re.M),
+            "kallor": [{"tid": str(k.get("tid", ""))[:16], "text": _hel(k["text"])} for k in p["kallor"] if _rad(k["text"])],
             "anteckningar": [{**ant(a), "fraga": bool(a.get("fraga")), "klar": bool(a.get("klar")),
                               "svar": [ant(s) for s in a.get("svar", []) if _rad(s["text"])]}
                              for a in p["anteckningar"] if _rad(a["text"])]}
