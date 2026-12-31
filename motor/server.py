@@ -228,6 +228,13 @@ class Svar(BaseHTTPRequestHandler):
                 if MIME.get(fil.suffix.lower(), "").split("/")[0] not in ("image", "audio", "video"):
                     return self.skicka(403, {"fel": "Filtypen visas inte"})
                 self.skicka_fil(fil)
+            elif vag.startswith("/privatobjekt/"):   # figurer och föremål som inte får ligga i det publika repot
+                if not (m := re.fullmatch(r"/privatobjekt/(objekt\.json|[\wåäö-]+\.glb|bilder/[\wåäö-]+\.png)", vag)):
+                    return self.skicka(404, {"fel": "Finns inte"})
+                fil = PRIVAT / "objekt" / m[1]
+                if m[1] == "objekt.json" and not fil.is_file():
+                    return self.skicka(200, {})
+                self.skicka_fil(fil)
             elif vag.startswith("/media/"):
                 rel = exempel()["media"].get(vag[7:])
                 fil = (PRIVAT / rel).resolve() if rel else PRIVAT / "saknas"

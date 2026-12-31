@@ -16,7 +16,7 @@ import threading
 import time
 from http.cookies import CookieError, SimpleCookie
 
-FAR_LASA = re.compile(r"/|/(?:index\.html|stil\.css)|/(?:js|lib|texturer|objekt)/.+|/media/(?!bilder/).+"
+FAR_LASA = re.compile(r"/|/(?:index\.html|stil\.css)|/(?:js|lib|texturer|objekt)/.+|/media/(?!bilder/).+|/privatobjekt/.+"
                       r"|/api/(?:varld|rev|exempel|jag|medhjalpare|avsnitt/\d+)")
 FAR_SKICKA = {"/api/fraga", "/api/sok", "/api/figur", "/api/narvaro", "/api/minne", "/api/glom",
               "/api/till-claude", "/api/svar", "/api/byggsvar"}
