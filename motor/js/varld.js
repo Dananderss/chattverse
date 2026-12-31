@@ -37,6 +37,12 @@ const METER_PER_TEXTUR = 2;
 const lika = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const kopia = o => o == null ? null : structuredClone(o);
 
+const tre = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+// Ett objekt utan plats eller storlek går inte att visa, och ska inte hindra resten av världen från att starta.
+const hela = objekt => Object.fromEntries(Object.entries(objekt).filter(([id, o]) => {
+  const ok = tre(o?.pos) && (tre(o.storlek) || (o.storlek == null && o.typ === 'modell')); if (!ok) console.warn(`${id} saknar plats eller storlek och hoppas över`); return ok;
+}));
+
 export const ljus = {   // förlagan för lyktornas glas, styrkan sätts av himlen
   lampa: new THREE.MeshStandardMaterial({ color: '#fff3d0', emissive: '#ffcf7a', emissiveIntensity: 0 }),
 };
@@ -44,7 +50,7 @@ export const ljus = {   // förlagan för lyktornas glas, styrkan sätts av himl
 export async function hamta(url, data) {
   const svar = await fetch(url, data && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   const json = await svar.json();
-  if (!svar.ok) throw Object.assign(new Error(json.fel), { fransServern: true });
+  if (!svar.ok) throw Object.assign(new Error(json.fel), { fransServern: true, kod: svar.status });
   return json;
 }
 
@@ -63,7 +69,7 @@ export class Varld {
   async ladda() {
     await this.modeller.ladda().catch(e => console.warn(e));   // utan katalogen visas objekten som röda lådor
     const [v, rev, ex] = await Promise.all([hamta('/api/varld'), hamta('/api/rev'), hamta('/api/exempel')]);
-    this.data = v; this.rev = rev; this.media = ex.media; this.dialogtext = ex.dialoger; this.tolkaDialoger();
+    v.objekt = hela(v.objekt); this.data = v; this.rev = rev; this.media = ex.media; this.dialogtext = ex.dialoger; this.tolkaDialoger();
     this.hal = halen(v.objekt); for (const id in v.objekt) this.satt(id, v.objekt[id], false);
     setInterval(() => this.kollaFilen(), 2000);
   }
@@ -82,7 +88,7 @@ export class Varld {
         this.dialogtext = (await hamta('/api/exempel')).dialoger; this.rev.dialoger = rev.dialoger; this.tolkaDialoger(); this.vidAndring();
       }
       if (rev.varld !== this.rev.varld) {
-        const ny = (await hamta('/api/varld')).objekt;
+        const ny = hela((await hamta('/api/varld')).objekt);
         if (this.ko.length || this.skickar || this.pausad) return;
         this.rev.varld = rev.varld;
         let antal = 0;
@@ -135,11 +141,19 @@ export class Varld {
           this.vidAndring();
         }
       } catch (e) {
+        if (e.kod >= 400 && e.kod < 500) { this.nekad(e.message); break; }   // servern säger nej, så det hjälper inte att försöka igen
         this.sagTill(`Inte sparat än: ${e.message}. Försöker igen.`, 3500);
         await new Promise(r => setTimeout(r, 3000));
       }
     }
     this.skickar = false;
+  }
+
+  // Tar tillbaka det som servern inte tog emot. Annars skulle världen sluta uppdateras medan det ligger kvar i kön.
+  nekad(varfor) {
+    for (const a of this.ko.splice(0).reverse()) this.satt(a.id, a.fore);
+    this.historik = []; this.framtid = []; this.rev.varld = null;   // nästa koll jämför allt med filen
+    this.sagTill(`Ändringen sparades inte: ${varfor}`, 6000); this.vidAndring();
   }
 
   // Servern har sparat objektet i den privata filen. Märk det även i historiken, så att Ctrl+Z fortsätter att stämma.

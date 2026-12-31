@@ -77,15 +77,14 @@ def gor(vad):
         if vad == "print":
             if _l["trasig"] or (_l["fil"] and lage["alder"] < UTMATNING):
                 return lage   # någon annan hann före
-            _l.update(nr=_l["nr"] + 1, nar=nu)
             if _l["sedan"] >= 2 and random.random() < STRUL:   # aldrig direkt efter en lagning
                 t = bilder._json(bilder.PRIVAT / "suggan.json")
-                _l.update(trasig=True, fil=None, fel=random.choice(t.get("fel") or ["Pappret har fastnat."]),
+                _l.update(nr=_l["nr"] + 1, nar=nu, trasig=True, fil=None, fel=random.choice(t.get("fel") or ["Pappret har fastnat."]),
                           samtal=random.choice(t.get("samtal") or [["Jag ringer teknikern."]]), tack=t.get("tack", ""))
                 _l["samtal"], _l["tack"] = [_rad(x, t) for x in _l["samtal"]], _rad(_l["tack"], t)
                 _l["vantan"] = max(0, round(sum(x["tid"] for x in _l["samtal"]) - 7, 2))
             else:
-                _l.update(fil=_bild(), sedan=_l["sedan"] + 1)
+                _l.update(fil=_bild(), nr=_l["nr"] + 1, nar=nu, sedan=_l["sedan"] + 1)   # finns ingen bild ändras inget
         elif vad == "ring":
             if _l["trasig"] and _l["larm"] is None:
                 _l.update(larm=nu, ord=random.choice(["Färdigt", "Lagat"]))
