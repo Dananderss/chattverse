@@ -10,6 +10,7 @@ import { Rita } from './rita.js';
 import { Jag } from './jag.js';
 import { Arkiv } from './arkiv.js';
 import { Uppslag } from './uppslag.js';
+import { Hissar } from './hiss.js';
 import { Andra, Gastruta, byggfraga } from './gast.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
@@ -45,6 +46,7 @@ $('arkivknapp').onclick = () => arkiv.visa();
 const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn }); $('uppslagknapp').onclick = () => uppslag.visa(); $('uppslagsrad').hidden = !!jag.gast;
 maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };
 
+const hissar = new Hissar(varld, spelare); hissar.vidStang = maklare.vidStang;
 const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = andra.igang = spelare.aktiv = true; $('start').hidden = true; las(); }
 function byggLage(pa) {
@@ -67,18 +69,18 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && igang) jag.tredje = !jag.tredje;
   if (e.code === 'Tab' && !(e.shiftKey && spelare.flyger)) { e.preventDefault(); byggLage(!spelare.flyger); }
   if (e.code === 'Space' && igang) e.preventDefault();
-  if (e.code === 'KeyE' && !e.repeat && igang && !spelare.flyger) dialog.tryck();
+  if (e.code === 'KeyE' && !e.repeat && igang && !spelare.flyger) { if (!hissar.tryck()) dialog.tryck(); }
   if (e.code === 'KeyQ' && !e.repeat && igang) dialog.pausa();
 });
 
 let forra = performance.now();
 function steg(dt) {
-  spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
-  dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera();
+  hissar.uppdatera(dt, igang); spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
+  dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera(); if (hissar.tips && !dialog.nu) $('tips').textContent = hissar.tips;
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
   rit.render(scen, kamera);
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
 uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); bygg.markera(id); bygg.flygTill(id); } };
-window.verse = { jag, andra, arkiv, uppslag, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen
+window.verse = { jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen

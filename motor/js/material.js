@@ -41,8 +41,10 @@ export class Materialen {
     const m = new THREE.MeshStandardMaterial({ ...bas, roughness: v.roughness, metalness: v.metallic, opacity: v.alpha, emissive: v.emission ? bas.color : '#000000', emissiveMap: v.emission ? bas.map ?? null : null, emissiveIntensity: v.emission,
       envMap: this.omgivning, envMapIntensity: Math.max(v.metallic, 1 - v.roughness) });
     if (v.alpha < 1) klararGlas(m);
-    this.blanka.add(m); return m;
+    m.userData.spegling = m.envMapIntensity; m.envMapIntensity *= 1 - 0.9 * (this.morkt ?? 0); this.blanka.add(m); return m;
   }
+  // Under jord speglas nästan ingen himmel.
+  skymning(k) { if (k === this.morkt) return; this.morkt = k; for (const m of this.blanka) m.envMapIntensity = m.userData.spegling * (1 - 0.9 * k); }
   // Himlen speglas i allt som är blankt.
   nyOmgivning(t) { const forsta = !this.omgivning; this.omgivning = t; for (const m of this.blanka) { if (!m.envMap || forsta) m.needsUpdate = true; m.envMap = t; } }
 }

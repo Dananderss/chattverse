@@ -1,5 +1,5 @@
 // Vilken kategori ett objekt visas under i Hitta objekt. Fältet "kategori" på objektet går före.
-const TYP = { lykta: 'Ljuskällor', armatur: 'Ljuskällor', trad: 'Botanik', hus: 'Hus', skarm: 'Skärmar', figur: 'Figurer', scen: 'Scener', bank: 'Möbler' };
+const TYP = { lykta: 'Ljuskällor', armatur: 'Ljuskällor', trad: 'Botanik', hus: 'Hus', rum: 'Under jord', nedgang: 'Under jord', hiss: 'Hissar', skarm: 'Skärmar', figur: 'Figurer', scen: 'Scener', bank: 'Möbler' };
 const NAMN = [
   [/\b(trottoar|\S*gatan?|\S*vägen|\S*ringen|väg)\b/i, 'Gator', 'yta'],
   [/(lykta|lampa|lysrör|ljus)/i, 'Ljuskällor'],

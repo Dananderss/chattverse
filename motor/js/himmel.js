@@ -1,6 +1,7 @@
 // Himmel, sol och gatlyktor. Ett dygn tar 24 minuter: en timme i världen är en minut.
 import * as THREE from 'three';
 import { ljus } from './varld.js';
+import { underJord } from './underjord.js';
 
 const F = (...x) => x.map(c => new THREE.Color(c));
 //            solhöjd  topp       horisont   ljusfärg   solstyrka  himmelsljus
@@ -79,7 +80,7 @@ export class Himmel {
     this.varld.material.nyOmgivning(ny.texture); this.spegelbild?.dispose(); this.spegelbild = ny;
   }
 
-  armaturstyrka(o, natt) { return (o.ljusstyrka ?? 5) * (o.tand === 'Släckt' ? 0 : o.tand === 'När det är mörkt' ? natt : 1); }
+  armaturstyrka(o, natt) { if (o.pos[1] < -1) natt = 1; return (o.ljusstyrka ?? 5) * (o.tand === 'Släckt' ? 0 : o.tand === 'När det är mörkt' ? natt : 1); }
 
   uppdatera(dt, kamera) {
     if (!this.stopp) this.tid = (this.tid + dt * 24 / ((this.varld.data.dygn_minuter || 24) * 60)) % 24;
@@ -95,6 +96,8 @@ export class Himmel {
     this.u.natt.value = THREE.MathUtils.smoothstep(-h, -0.05, 0.25);
     const nedgang = THREE.MathUtils.smoothstep(Math.abs(h), 0, 0.08);   // mjuk växling mellan sol och måne
     this.sol.intensity = (a[4] + (b[4] - a[4]) * k) * nedgang;
+    // Under jord når varken sol eller himmel. I byggläget finns ett svagt arbetsljus, så att man ser vad man gör.
+    const under = underJord(kamera.position.y); this.sol.intensity *= 1 - under; this.himmelsljus.intensity *= 1 - under * (this.arbetsljus ? 0.35 : 0.95); this.varld.material.skymning(under);
     this.dom.position.copy(kamera.position);
     // Skuggkameran flyttas i steg, så att skuggorna inte darrar när man går.
     const m = this.sol.target.position.set(Math.round(kamera.position.x / 4) * 4, 0, Math.round(kamera.position.z / 4) * 4);
@@ -111,17 +114,20 @@ export class Himmel {
     if ((this.nasta -= dt) <= 0) {
       this.nasta = 0.25;
       const p = new THREE.Vector3(), lista = [], armaturer = [...this.varld.grupper].filter(([, g]) => g.userData.ror);
-      for (const [id, g] of this.varld.grupper) if (this.varld.objekt[id].typ === 'lykta' || this.varld.objekt[id].typ === 'hus' || g.userData.ror) {
+      for (const [id, g] of this.varld.grupper) if (this.varld.objekt[id].typ === 'lykta' || this.varld.objekt[id].typ === 'hus' || g.userData.ror || g.userData.hiss) {
         const o = this.varld.objekt[id];   // hus har en lampa i taket, tills man sätter upp en egen armatur
         if (o.typ === 'hus' && armaturer.some(([, a]) => { const l = g.worldToLocal(a.position.clone()); return Math.abs(l.x) < o.storlek[0] / 2 && Math.abs(l.z) < o.storlek[2] / 2 && l.y > 0 && l.y < o.storlek[1]; })) continue;
         if (g.userData.ror) { lista.push([o.tand === 'Släckt' ? Infinity : g.position.distanceToSquared(kamera.position), g.position.clone(), 5, id, o.ljusfarg || '#fff1d6']); continue; }
+        if (g.userData.hiss) { p.copy(g.position).y += g.userData.hiss.y + 2.2; lista.push([p.distanceToSquared(kamera.position), p.clone(), 1.6, id, o.ljusfarg || '#fff1d6']); continue; }
         if (o.typ === 'hus') p.set(o.pos[0], o.pos[1] + o.storlek[1] - 0.8, o.pos[2]);
         else g.getObjectByName('lampa').getWorldPosition(p);
         lista.push([p.distanceToSquared(kamera.position), p.clone(), o.typ === 'hus' ? 40 : 85, id]);
       }
+      // Marken stoppar inte ljuset, så lampor på andra sidan den räknas sist.
+      const y = kamera.position.y; if (y < -1.2 || y > 1) for (const x of lista) if ((x[1].y < 0) !== (y < 0)) x[0] += 1e7;
       lista.sort((x, y) => x[0] - y[0]);
-      this.lampor.forEach((l, n) => { l.userData.pa = !!lista[n]; if (lista[n]) { l.userData.max = lista[n][2]; l.userData.id = lista[n][3]; l.color.set(lista[n][4] || '#ffc983'); l.position.copy(lista[n][1]).y -= 0.3; } });
+      this.lampor.forEach((l, n) => { l.userData.pa = lista[n]?.[0] < 1e7; if (lista[n]) { l.userData.max = lista[n][2]; l.userData.id = lista[n][3]; l.color.set(lista[n][4] || '#ffc983'); l.position.copy(lista[n][1]).y -= 0.3; } });
     }
-    for (const l of this.lampor) { const o = this.varld.objekt[l.userData.id]; l.intensity = !l.userData.pa || !o ? 0 : o.typ === 'armatur' ? l.userData.max * this.armaturstyrka(o, styrka) : styrka * l.userData.max * (this.liv.get(l.userData.id)?.nu ?? 1); }
+    for (const l of this.lampor) { const o = this.varld.objekt[l.userData.id]; l.intensity = !l.userData.pa || !o ? 0 : o.typ === 'armatur' || o.typ === 'hiss' ? l.userData.max * this.armaturstyrka(o, styrka) : styrka * l.userData.max * (this.liv.get(l.userData.id)?.nu ?? 1); }
   }
 }

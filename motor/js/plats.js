@@ -6,13 +6,13 @@ const grad = THREE.MathUtils.degToRad;
 
 // [[id, namn]] i bokstavsordning: hus och områden med skylt, och torget.
 export function platser(varld) {
-  return Object.entries(varld.objekt).filter(([id, o]) => (o.typ === 'hus' || o.typ === 'yta') && (o.skylt || id === 'torget'))
+  return Object.entries(varld.objekt).filter(([id, o]) => o.typ === 'rum' || (o.typ === 'hus' || o.typ === 'yta') && (o.skylt || id === 'torget'))
     .map(([id, o]) => [id, o.namn]).sort((a, b) => a[1].localeCompare(b[1], 'sv', { numeric: true }));
 }
 
 // Första lediga stället för objektet o på platsen, räknat från mitten. Ger [x, y, z] eller null om det är fullt.
 export function ledigt(varld, o, platsId, utom = null) {
-  const p = varld.objekt[platsId], [pb, ph, pd] = p.storlek, hus = p.typ === 'hus', golv = p.pos[1] + (hus ? 0.1 : ph);
+  const p = varld.objekt[platsId], [pb, ph, pd] = p.storlek, hus = p.typ === 'hus' || p.typ === 'rum', golv = p.pos[1] + (hus ? 0.1 : ph);
   const v = grad(p.rot || 0), cos = Math.cos(v), sin = Math.sin(v), ut = (x, z) => [p.pos[0] + x * cos + z * sin, p.pos[2] - x * sin + z * cos];
   const halv = r => { const c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)), [b, , d] = o.storlek; return [(b * c + d * s) / 2, (b * s + d * c) / 2]; };
   const [lx, lz] = halv(grad(o.rot || 0) - v), [hx, hz] = halv(grad(o.rot || 0)), kant = hus ? 0.45 : 0.3;

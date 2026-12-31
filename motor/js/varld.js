@@ -5,10 +5,15 @@ import { vinkel } from './vrede.js';
 import { Materialen } from './material.js';
 import { byggFigur } from './figur.js';
 import { Modeller } from './modell.js';
+import { BYGG_HISS } from './hiss.js';
+import { BYGG_UNDER, SKARS, berorda, halen, skar } from './underjord.js';
 
 export const TYPER = {
   hus:   { namn: 'Hus', storlek: [12, 5, 10], farg: '#b8b8b8', skylt: true },
   block: { namn: 'Block', storlek: [2, 2, 2], farg: '#b8b8b8' },
+  rum:   { namn: 'Rum under jord', storlek: [8, 3.2, 8], farg: '#8f8a80' },
+  nedgang: { namn: 'Nedgång', storlek: [2.4, 3.6, 6], farg: '#8f8a80' },
+  hiss:  { namn: 'Hiss', storlek: [2, 6, 2], farg: '#9fb4c4' },
   yta:   { namn: 'Mark', storlek: [10, 0.1, 10], farg: '#a9a9a9' },
   skarm: { namn: 'Skärm', storlek: [6, 5, 0.3], farg: '#3a3a3a' },
   figur: { namn: 'Figur', storlek: [1, 1.8, 1], farg: '#4b6a9b' },
@@ -42,7 +47,7 @@ export class Varld {
   constructor(scen, sagTill) {
     this.rot = new THREE.Group(); scen.add(this.rot);
     this.sagTill = sagTill;
-    this.objekt = {}; this.grupper = new Map(); this.hinder = [];
+    this.objekt = {}; this.grupper = new Map(); this.hinder = []; this.hal = []; this.skars = null;
     this.texturer = new Map(); this.material = new Materialen(n => this.textur(n)); this.modeller = new Modeller(this);
     this.historik = []; this.framtid = []; this.ko = []; this.skickar = false;
     this.media = {}; this.dialoger = {}; this.dialogtext = {};
@@ -54,7 +59,7 @@ export class Varld {
     await this.modeller.ladda().catch(e => console.warn(e));   // utan katalogen visas objekten som röda lådor
     const [v, rev, ex] = await Promise.all([hamta('/api/varld'), hamta('/api/rev'), hamta('/api/exempel')]);
     this.data = v; this.rev = rev; this.media = ex.media; this.dialogtext = ex.dialoger; this.tolkaDialoger();
-    for (const id in v.objekt) this.satt(id, v.objekt[id]);
+    this.hal = halen(v.objekt); for (const id in v.objekt) this.satt(id, v.objekt[id], false);
     setInterval(() => this.kollaFilen(), 2000);
   }
 
@@ -162,7 +167,7 @@ export class Varld {
   matAv(o) { return this.material.hamta(o.farg || '#b8b8b8', o.textur, o); }   // med objektets egna egenskaper
 
   // ----------------------------------------------------------------- objekt
-  satt(id, o) {
+  satt(id, o, hal = true) {
     const gammal = this.grupper.get(id);
     if (gammal) {
       gammal.traverse(x => {
@@ -173,17 +178,24 @@ export class Varld {
       this.rot.remove(gammal); this.grupper.delete(id);
       this.hinder = this.hinder.filter(h => h.id !== id);
     }
-    if (!o) { delete this.objekt[id]; return; }
+    if (!o) { delete this.objekt[id]; if (hal) this.nyaHal(id); return; }
     if (this.objekt[id]?.volym !== o.volym) delete this.volym[id];
-    this.objekt[id] = kopia(o);
+    this.objekt[id] = kopia(o); if (hal) this.nyaHal(id);
     const g = new THREE.Group();
     g.userData.id = id;
     g.position.fromArray(o.pos); g.rotation.y = THREE.MathUtils.degToRad(o.rot || 0);
-    (BYGG[o.typ] || BYGG.block).call(this, g, o, id);
+    this.skars = this.hal.length && SKARS.has(o.typ) ? { o, id } : null;
+    (BYGG[o.typ] || BYGG.block).call(this, g, o, id); this.skars = null;
     if (o.skylt) this.skylt(g, o);
     this.rot.add(g); this.grupper.set(id, g);
     this.stallVrede(id, this.volym[id] ?? o.volym ?? 7);
     g.updateMatrixWorld(true);
+  }
+
+  // Räknar om hålen till rum under jord och bygger om den mark och de väggar som har fått eller blivit av med ett.
+  nyaHal(id) {
+    const fore = this.hal; this.hal = halen(this.objekt);
+    for (const x of berorda(this.objekt, fore, this.hal)) if (x !== id && this.grupper.has(x)) this.satt(x, this.objekt[x], false);
   }
 
   // Bygger om objektet med ändrade värden utan att spara. Används medan man drar i ett reglage.
@@ -201,21 +213,25 @@ export class Varld {
   // En låda med botten i y. Är den fast går den inte att gå igenom.
   // uv flyttar texturen, så att mönstret går ihop när en vägg är delad i flera bitar.
   lada(g, id, material, [b, h, d], [x, y, z], fast = true, uv0 = null) {
-    const geo = new THREE.BoxGeometry(b, h, d), uv = geo.attributes.uv;
-    const matt = [[d, h], [d, h], [b, d], [b, d], [b, h], [b, h]];
-    for (let i = 0; i < 24; i++) {
-      const [u, v] = matt[i >> 2];
-      const bak = i >> 2 === 5;
-      uv.setXY(i, (uv.getX(i) * u + (uv0 ? (bak ? uv0[2] - uv0[0] - b : uv0[0]) : 0)) / METER_PER_TEXTUR, (uv.getY(i) * v + (uv0 ? uv0[1] : 0)) / METER_PER_TEXTUR);
+    let m;
+    for (const [[bb, bh, bd], [bx, by, bz]] of this.skars ? skar(this.skars.o, id, this.hal, [b, h, d], [x, y, z]) : [[[b, h, d], [x, y, z]]]) {
+      const geo = new THREE.BoxGeometry(bb, bh, bd), uv = geo.attributes.uv, p = geo.attributes.position;
+      for (let i = 0; i < 24; i++) {
+        // Hörnets avstånd från hela lådans kant, så att mönstret går ihop även när lådan har ett hål.
+        const px = p.getX(i) + bx - x + b / 2, py = p.getY(i) + by - y + bh / 2, pz = p.getZ(i) + bz - z + d / 2, bak = i >> 2 === 5;
+        const [u, v] = [[d - pz, py], [pz, py], [px, d - pz], [px, pz], [px, py], [b - px, py]][i >> 2];
+        uv.setXY(i, (u + (uv0 ? (bak ? uv0[2] - uv0[0] - b : uv0[0]) : 0)) / METER_PER_TEXTUR, (v + (uv0 ? uv0[1] : 0)) / METER_PER_TEXTUR);
+      }
+      m = new THREE.Mesh(geo, material);
+      m.position.set(bx, by + bh / 2, bz); m.castShadow = h > 0.2; m.receiveShadow = true;
+      g.add(m);
     }
-    const m = new THREE.Mesh(geo, material);
-    m.position.set(x, y + h / 2, z); m.castShadow = h > 0.2; m.receiveShadow = true;
-    g.add(m);
     if (fast) this.hindra(g, id, [b, h, d], [x, y, z]);
     return m;
   }
-  hindra(g, id, [b, h, d], [x, y, z]) {   // det man krockar med
+  hindra(g, id, matt, plats) {   // det man krockar med
     const r = g.rotation.y;
+    for (const [[b, h, d], [x, y, z]] of this.skars ? skar(this.skars.o, id, this.hal, matt, plats) : [[matt, plats]])
     this.hinder.push({ id, x, z, hx: b / 2, hz: d / 2, y0: g.position.y + y, y1: g.position.y + y + h,
       gx: g.position.x, gz: g.position.z, cos: Math.cos(r), sin: Math.sin(r), r2: (Math.hypot(b, d) / 2 + Math.hypot(x, z) + 1) ** 2 });
   }
@@ -278,6 +294,7 @@ export class Varld {
 }
 
 const BYGG = {
+  ...BYGG_UNDER, ...BYGG_HISS,
   block(g, o, id) {
     const [b, h, d] = o.storlek, m = this.matAv(o), f = o.form || 'Låda';
     if (['Cylinder', 'Klot', 'Kon'].includes(f)) this.rund(g, id, m, f, o.storlek);
@@ -295,7 +312,7 @@ const BYGG = {
   yta(g, o, id) { this.lada(g, id, this.matAv(o), o.storlek, [0, 0, 0]); },
   hus(g, o, id) {
     const [b, h, d] = o.storlek, t = 0.3, ute = this.matAv(o), glas = this.material.glasruta(o.fonster), golv = this.mat('#8d877c'), tak = this.mat('#5c5a58');
-    const db = Math.min(2.4, b * 0.5), dh = Math.min(2.6, h * 0.8), sida = (b - db) / 2;
+    const db = o.utandorr ? 0 : Math.min(2.4, b * 0.5), dh = Math.min(2.6, h * 0.8), sida = (b - db) / 2;
     // Utan egen insida ser väggarna likadana ut på båda sidor. Sidorna i en låda: höger, vänster, upp, ner, fram, bak.
     const inne = o.insida?.farg || o.insida?.textur ? this.mat(o.insida.farg || '#ffffff', o.insida.textur) : null;
     const vagg = sida => inne ? [0, 1, 2, 3, 4, 5].map(i => i === sida ? inne : ute) : ute, m = vagg(5);
@@ -306,7 +323,7 @@ const BYGG = {
       if (sida > 2.2) this.vaggMedFonster(g, id, m, sida, h, t, s * (db + sida) / 2, d / 2 - t / 2, glas);
       else this.lada(g, id, m, [sida, h, t], [s * (db + sida) / 2, 0, d / 2 - t / 2]);
     }
-    this.lada(g, id, m, [db, h - dh, t], [0, dh, d / 2 - t / 2]);
+    if (db) this.lada(g, id, m, [db, h - dh, t], [0, dh, d / 2 - t / 2]);
     this.lada(g, id, tak, [b + 0.4, 0.25, d + 0.4], [0, h, 0]);
     if (o.insida?.list) {
       const l = this.mat(o.insida.list), lh = 0.14, lt = 0.03, z = d / 2 - t - lt / 2, x = b / 2 - t - lt / 2;

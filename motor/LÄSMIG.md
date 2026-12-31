@@ -126,6 +126,19 @@ kräver internet. En länk som `...&t=2030s` börjar där. Objektet blir privat,
 
 Ett hus kan ha en egen yta på insidan. Markera huset och välj färg, textur och golvlister under "Insidan". I `varld.json` heter det `"insida": {"farg": "#ffffff", "textur": "vit-puts", "list": "#efece4"}`. Utan `insida` ser väggarna likadana ut på båda sidor.
 
+## Under jord, våningar och hissar
+
+- **Rum under jord** är en sluten låda. Kryssa i vilka sidor som ska vara öppna. En öppen sida blir en öppning där den
+  möter ett annat rum, en nedgång eller ett hus. En tunnel är ett smalt rum med öppna kortsidor. Det som möts måste stå
+  i rät vinkel mot varandra, högst tre decimeter isär.
+- **Nedgång** är en trappa genom marken eller ett golv. Platsen är överkanten och höjden är hur djupt den går. Man går
+  ner från framsidan och kommer ut längst bak. En ny nedgång och ett nytt rum hamnar på samma djup.
+  Med en lucka är trappan täckt tills man trycker E. En hemlig lucka visar ingen text.
+- **Hiss** stannar vid varje golv framför dörren, så långt höjden räcker: rum, hus, mark och tak. E kallar på den och
+  E inne i hissen väljer våning. Den gör själv hål i golven. Varje spelare ser sin egen hisskorg.
+- Ett höghus byggs av hus ovanpå varandra. Sätt nästa hus 0,25 m över det förras höjd, och välj "Utan dörr" på dem.
+- Under jord når inget dagsljus, så sätt upp lysrör. I byggläget finns ett svagt arbetsljus.
+
 ## Skapa texturer
 
 Markera något, öppna Mäklaren och välj "Skapa". Skriv vad du vill ha, på svenska. Beställningen sparas under Skapa och

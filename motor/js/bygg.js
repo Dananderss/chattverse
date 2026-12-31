@@ -12,6 +12,8 @@ import { youtube } from './klipp.js';
 import { Modal, ORD, TECKEN } from './modal.js';
 import { skriver } from './spelare.js';
 import { ledigt, platser } from './plats.js';
+import { SIDOR } from './underjord.js';
+import { stopp } from './hiss.js';
 
 const $ = id => document.getElementById(id);
 const avrunda = (x, n = 100) => Math.round(x * n) / n;
@@ -73,7 +75,7 @@ export class Bygg {
   }
 
   vaxla(pa) {
-    this.modal.slut(false); this.meny.stang(); this.pa = pa; $('panel').hidden = !pa; document.body.classList.toggle('bygger', pa);
+    this.modal.slut(false); this.meny.stang(); this.pa = this.himmel.arbetsljus = pa; $('panel').hidden = !pa; document.body.classList.toggle('bygger', pa);
     this.varld.rot.traverse(x => { if (x.name === 'byggmarke') x.visible = pa; });
     if (pa) { this.lista(); this.stegen(); } else { this.markera(null); this.dialog.lyssna = null; }
   }
@@ -175,7 +177,13 @@ export class Bygg {
   }
   flygTill(id) {
     const o = this.varld.objekt[id], s = this.spelare, a = Math.min(60, Math.max(...o.storlek) * 1.4 + 4);
+    if (o.pos[1] < -1) return this.flygUnder(o);
     s.stallTill([o.pos[0], o.pos[1] + a * 0.6, o.pos[2] + a], 0); s.lut = -0.45;
+  }
+  // Under jord skymmer väggarna. Ett rum visas inifrån, annat från ett par meters håll.
+  flygUnder(o) {
+    const rum = o.typ === 'rum', a = rum ? o.storlek[2] / 2 - 0.8 : Math.min(3, Math.max(...o.storlek) * 0.7 + 1), v = rum ? THREE.MathUtils.degToRad(o.rot || 0) : 0, s = this.spelare;
+    s.stallTill([o.pos[0] + Math.sin(v) * a, o.pos[1] + 0.3, o.pos[2] + Math.cos(v) * a], rum ? o.rot : 0); s.lut = -0.15;
   }
   // Visar en ändring direkt utan att spara den. Sparas gör den med andra().
   forhandsvisa(bit) {
@@ -229,12 +237,14 @@ export class Bygg {
   }
   ny(typ, plats = null, mall = null) {
     const t = mall ?? TYPER[typ], id = this.nyttId(mall?.modell ?? typ);
-    const r = this.kamera.getWorldDirection(new THREE.Vector3()), k = this.kamera.position, avst = Math.max(8, Math.max(...t.storlek) * 1.6);
-    const m = r.y < -0.08 ? Math.min(60, k.y / -r.y) : avst, runt = x => Math.round(x * 2) / 2;
+    const r = this.kamera.getWorldDirection(new THREE.Vector3()), k = this.kamera.position, fritt = k.y < 0 && typ !== 'rum' ? Math.max(1, (new THREE.Raycaster(k.clone(), r.clone().setY(0).normalize()).intersectObject(this.varld.rot, true)[0]?.distance ?? 99) - Math.max(t.storlek[0], t.storlek[2]) / 2 - 0.2) : Infinity,
+      avst = Math.min(fritt, Math.max(8, Math.max(...t.storlek) * 1.6));   // under jord: innanför väggen man tittar mot
+    const m = r.y < -0.08 && k.y > 0 ? Math.min(60, k.y / -r.y) : avst, runt = x => Math.round(x * 2) / 2;
     r.multiplyScalar(Math.max(m, avst));
     const o = { typ, namn: `${t.namn} ${id.split('-').pop()}`, pos: [runt(k.x + r.x), 0, runt(k.z + r.z)], rot: 0, storlek: [...t.storlek], farg: t.farg };
     if (mall) Object.assign(o, { modell: mall.modell, kategori: mall.kategori, ...(mall.privat && { privat: true }) });
     if (plats) o.pos = [...plats]; else o.pos[1] = avrunda(this.ytaUnder(o.pos[0], o.pos[2], k.y) ?? 0);
+    if (typ === 'rum' && o.pos[1] > -1) o.pos[1] = avrunda(o.pos[1] - o.storlek[1] - 0.4);   // taket hamnar under marken, och golvet där en ny nedgång slutar
     if (typ === 'armatur') {   // hängs i taket om det finns ett
       const tak = new THREE.Raycaster(new THREE.Vector3(o.pos[0], o.pos[1] + 1, o.pos[2]), new THREE.Vector3(0, 1, 0)).intersectObject(this.varld.rot, true)[0]?.point.y ?? o.pos[1] + 3.5;
       o.pos[1] = avrunda(tak - o.storlek[1]);
@@ -268,7 +278,7 @@ export class Bygg {
     const pos = ledigt(this.varld, o, platsId, id);
     if (!pos) { this.varld.sagTill(`${o.namn} får inte plats i ${p.namn}`, 5000); return false; }
     this.andra({ pos }, id); this.markera(id); this.varld.sagTill(`Flyttade ${o.namn} till ${p.namn}. Ctrl+Z ångrar.`, 4000);
-    if (p.typ !== 'hus') { this.flygTill(id); return true; }
+    if (p.typ === 'yta') { this.flygTill(id); return true; }
     // Inne i ett hus: stå på dörrens sida om objektet, så att ingen vägg skymmer.
     const v = THREE.MathUtils.degToRad(p.rot || 0), fram = new THREE.Vector3(Math.sin(v), 0, Math.cos(v)), z = (pos[0] - p.pos[0]) * fram.x + (pos[2] - p.pos[2]) * fram.z;
     const a = Math.min(Math.max(...o.storlek) * 1.3 + 2.5, Math.max(1.5, p.storlek[2] / 2 - 0.7 - z)), s = this.spelare;
@@ -357,7 +367,11 @@ export class Bygg {
     else if (o.typ === 'skarm') barn.push(rad('Ramens färg', farg('farg', '#3a3a3a')));
     else barn.push(avsnitt(o.typ === 'figur' ? 'Tygets material' : 'Material', o.typ !== 'figur', ...(o.typ === 'figur' ? [] : [rad('Färg', farg('farg', '#b8b8b8')), rad('Textur', val('textur', texturer, 'Ingen'))]), rad('Förval', forval()),
       reglage('Roughness', 'roughness', o.typ === 'modell' ? this.varld.modeller.grov(o.modell) : 1), reglage('Metallic', 'metallic', 0), reglage('Opacitet', 'alpha', 1), reglage('Emission', 'emission', 0, 5)));
-    if (o.typ === 'hus') barn.push(avsnitt('Insidan', true, rad('Färg inne', farg('insida.farg', o.insida?.textur ? '#ffffff' : o.farg || '#b8b8b8')), rad('Textur inne', val('insida.textur', texturer, 'Ingen')),
+    if (o.typ === 'rum') barn.push(avsnitt('Rummet', true, el('p', { className: 'svag', textContent: 'En öppen sida blir en öppning där den möter ett annat rum, en nedgång eller ett hus.' }), ...Object.entries(SIDOR).map(([k, n]) => kryss(`sidor.${k}`, `${n} öppen`)),
+      rad('Golvets färg', farg('golvfarg', '#6f6a62')), rad('Golvets textur', val('golvtextur', texturer, 'Ingen')), rad('Takets färg', farg('takfarg', '#5c5a58'))));
+    if (o.typ === 'nedgang') barn.push(avsnitt('Trappan', true, rad('Stegens färg', farg('stegfarg', '#77736b')), rad('Stegens textur', val('stegtextur', texturer, 'Ingen')), kryss('lucka', 'Lucka över trappan, öppnas med E'), ...(o.lucka ? [kryss('hemlig', 'Hemlig, visar ingen text'), rad('Luckans färg', farg('luckfarg', o.farg || '#8f8a80')), rad('Luckans textur', val('lucktextur', texturer, 'Ingen'))] : [kryss('utanracke', 'Utan räcke')])));
+    if (o.typ === 'hiss') barn.push(avsnitt('Hissen', true, el('p', { className: 'svag', textContent: 'Stannar vid varje golv framför dörren, så långt som höjden räcker.' }), el('p', { textContent: stopp(this.varld.objekt, o).map(s => s.namn).reverse().join(', ') || 'Inget golv framför dörren' })));
+    if (o.typ === 'hus') barn.push(avsnitt('Insidan', true, kryss('utandorr', 'Utan dörr, till exempel en övervåning'), rad('Färg inne', farg('insida.farg', o.insida?.textur ? '#ffffff' : o.farg || '#b8b8b8')), rad('Textur inne', val('insida.textur', texturer, 'Ingen')),
       el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.insida?.list, onchange: e => satt('insida.list', e.target.checked ? '#efece4' : null) }), 'Golvlister'), ...(o.insida?.list ? [farg('insida.list', '#efece4')] : []))));
     if (o.typ === 'hus') barn.push(avsnitt('Fönster', true, rad('Glasets färg', farg('fonster.farg', FONSTER.farg)), rad('Förval', forval('fonster')), reglage('Opacitet', 'fonster.alpha', FONSTER.alpha), reglage('Roughness', 'fonster.roughness', FONSTER.roughness), reglage('Metallic', 'fonster.metallic', FONSTER.metallic)));
 

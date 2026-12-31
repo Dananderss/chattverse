@@ -188,3 +188,4 @@ mark{background:#ffe27a;color:inherit}
 #byggfraga textarea{width:100%}
 .uppslagsfilter{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .uppslagsfilter select{min-width:0}
+.hissval[open]{display:grid;gap:6px;min-width:260px}

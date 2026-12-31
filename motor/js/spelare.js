@@ -1,7 +1,7 @@
 // Spelaren: går och krockar i vanligt läge, flyger fritt i byggläge.
 import * as THREE from 'three';
 
-const RADIE = 0.35, OGON = 1.65, STEG = 0.45;
+const RADIE = 0.35, OGON = 1.65, STEG = 0.45, DJUPAST = -80;
 export const skriver = () => ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName) &&
   !['checkbox', 'range', 'color'].includes(document.activeElement.type) || !!document.querySelector('dialog[open]');
 
@@ -44,7 +44,7 @@ export class Spelare {
       r.y += (ner('Space') - ner('KeyX')) * (snabb ? 16 : 5);   // upp och ner går lugnare än framåt
       this.hast.lerp(r, 1 - Math.exp(-dt * 9)); if (!r.lengthSq() && this.hast.lengthSq() < 1e-4) this.hast.set(0, 0, 0);   // mjuk start och mjukt stopp
       this.pos.addScaledVector(this.hast, dt);
-      this.pos.y = THREE.MathUtils.clamp(this.pos.y, -OGON + 0.3, 200);
+      this.pos.y = THREE.MathUtils.clamp(this.pos.y, DJUPAST, 200);
     } else if (this.aktiv) {
       r.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.vrid).multiplyScalar(dt * (snabb ? 10 : 4.5));
       if (t.has('Space') && this.pa) { this.fart = 5.2; this.pa = false; }
@@ -79,12 +79,13 @@ export class Spelare {
     }
   }
   fall(dt) {
-    let mark = 0;
+    let mark = -Infinity;
     for (const h of this.varld.hinder) {
       if (h.y1 > this.pos.y + STEG || h.y1 <= mark) continue;
       const l = this.lokalt(h);
       if (l && Math.abs(l[0]) < h.hx + 0.1 && Math.abs(l[1]) < h.hz + 0.1) mark = h.y1;
     }
+    if (mark === -Infinity) { mark = 0; this.pos.y = Math.max(0, this.pos.y); }   // utanför rummen under jord hamnar man på marken
     this.fart -= 14 * dt;
     let y = this.pos.y + this.fart * dt;
     if (this.fart > 0) for (const h of this.varld.hinder) {   // slå i taket
