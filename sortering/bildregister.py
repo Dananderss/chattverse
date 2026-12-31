@@ -168,7 +168,8 @@ def modellen(system, fraga_, falt, bild=None):
 
 def fraga(post, medd, syften):
     """Bilden läses först utan chatten, annars skriver modellen in ord ur chatten som om de stod i bilden."""
-    bild = base64.b64encode((CHATT / post["fil"]).read_bytes()).decode()
+    liten = UT / "mini" / f"{post['fil']}.jpg"   # Ollama läser inte webp, så klistermärken läses från den lilla jpg-bilden
+    bild = base64.b64encode((liten if post["fil"].lower().endswith(".webp") and liten.is_file() else CHATT / post["fil"]).read_bytes()).decode()
     ser = modellen(SE, "Sortera bilden.",
                    schema(beskrivning=None, text=None, kategori=list(KATEGORIER), detalj=None, saker=["ja", "nej"]), bild)
     gissa = {k: v["vad"] for k, v in syften.items() if v["gissa"]}
@@ -229,7 +230,7 @@ def las_klara():
 def sortera_bilder(valda, medd):
     klara, start, n = las_klara(), time.time(), 0
     syften = las("syften.json", {})
-    kvar = [p for p in valda if p["fil"] and klara.get(p["chattnamn"], {}).get("v") != VERSION]
+    kvar = [p for p in valda if p["fil"] and (klara.get(p["chattnamn"], {}).get("v") != VERSION or klara[p["chattnamn"]]["detalj"] == "oläst")]
     with (UT / "svar.jsonl").open("a", encoding="utf-8") as ut:
         for p in kvar:
             try:
@@ -271,7 +272,7 @@ def skriv(poster, medd):
 
 def skriv_sida(med, medd, namn, rubrik, om):
     grannar = {p["nr"]: [j for j, _ in intill(medd, p["nr"])] for p in med}
-    data = {"rubrik": rubrik, "om": om, "kategorier": list(KATEGORIER), "syften": list(las("syften.json", {})),
+    data = {"rubrik": rubrik, "om": om, "kategorier": list(KATEGORIER), "syften": list(las("syften.json", {})), "urval": las("urval.json", {}),
             "medd": {j: [medd[j]["vem"], medd[j]["text"][:250], bool(medd[j]["media"])] for g in grannar.values() for j in g},
             "bilder": [{"fil": p["fil"], "nr": p["nr"], "bild": "../chatt/" + quote(p["fil"]), "datum": p["tid"][:10], "kategori": p["kategori"], "detalj": p["detalj"], "syfte": p["syfte"],
                         "mini": f"mini/{quote(p['fil'])}.jpg" if (UT / "mini" / f"{p['fil']}.jpg").is_file() else "../chatt/" + quote(p["fil"]),

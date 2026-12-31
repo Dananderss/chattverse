@@ -23,7 +23,7 @@ let S=JSON.parse(localStorage.getItem(N)||'{}'),V=new Set,sida=0,visas=[];const 
 const el=(t,p={},...b)=>{const e=Object.assign(document.createElement(t),p);e.append(...b);return e};
 const delar=b=>S[b.fil]?.n??[b.kategori,b.detalj,b.syfte],namn=b=>delar(b).filter(Boolean).join('_').replace(/, /g,'_');
 const spara=()=>localStorage.setItem(N,JSON.stringify(S)),andra=(lista,f)=>{historik.push(JSON.stringify(S));if(historik.length>50)historik.shift();lista.forEach(f);spara();V.clear();rita()};
-const G=[['Osäker kategori',b=>/osäker|gick inte/.test(b.oklart)],['Vem är det?',b=>/vem är/.test(b.oklart)],['Stämmer namnet?',b=>/namnet/.test(b.oklart)],
+const G=[...Object.entries(D.urval).map(([t,u])=>[t,b=>u.includes(+b.fil.slice(0,8))]),['Osäker kategori',b=>/osäker|gick inte/.test(b.oklart)],['Vem är det?',b=>/vem är/.test(b.oklart)],['Stämmer namnet?',b=>/namnet/.test(b.oklart)],
   ...D.kategorier.map(k=>[`Säkra: ${k}`,b=>!b.oklart&&b.kategori===k]),...[...new Set(B.map(b=>b.forslag).filter(Boolean))].sort().map(s=>[`Förslag på syfte: ${s}`,b=>b.forslag===s]),
   ['Samma bild flera gånger',b=>b.dubblett],['Alla',()=>true]];
 function rita(){
@@ -42,7 +42,7 @@ function visa(b){$('storbild').src=b.bild;$('storbild').alt=b.beskrivning;$('sto
   $('samtal').replaceChildren(...b.intill.map(i=>{const [vem,text,fil]=D.medd[i];return el('p',{className:i===b.nr?'har':''},el('i',{textContent:vem+': '}),i===b.nr?'[bilden] ':fil?'[fil] ':'',text)}));$('stor').showModal()}
 $('rubrik').textContent=D.rubrik;$('om').append(...D.om.map(t=>el('p',{textContent:t})));$('grupp').append(...G.map((g,i)=>el('option',{value:i})));
 $('kat').append(el('option',{value:'',textContent:'samma kategori'}),...D.kategorier.map(k=>el('option',{textContent:k})));$('syften').append(...D.syften.map(s=>el('option',{value:s})));
-$('grupp').value=Math.max(0,G.findIndex(g=>B.some(b=>g[1](b)&&!S[b.fil])));
+$('grupp').value=Math.max(0,G.findIndex((g,i)=>i>=Object.keys(D.urval).length&&B.some(b=>g[1](b)&&!S[b.fil])));
 $('grupp').onchange=()=>{sida=0;V.clear();rita()};$('klara').onchange=()=>{V.clear();rita()};const byt=d=>{sida+=d;V.clear();rita();scrollTo(0,0)};$('fore').onclick=()=>byt(-1);$('nasta').onclick=()=>byt(1);
 const stad=x=>x.trim().replace(/[<>:"/\\|?*=]/g,'').replace(/[\s_]+/g,'-');
 $('satt').onclick=()=>{const k=$('kat').value,d=stad($('detalj').value),s=$('syfte').value.split(',').map(stad).filter(Boolean).join('_');const t={};for(const f of['placering','anteckning']){const x=$(f).value.replace(/\s+/g,' ').trim();if(x)t[f]=x}if($('roll').checked)t.roll='NPC';
