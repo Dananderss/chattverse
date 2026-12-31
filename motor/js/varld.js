@@ -115,8 +115,9 @@ export class Varld {
     while (this.ko.length) {
       const bit = this.ko.slice();
       try {
-        const { konflikter } = await hamta('/api/andra', { andringar: bit });
+        const { konflikter, privata = [] } = await hamta('/api/andra', { andringar: bit });
         this.ko.splice(0, bit.length);
+        for (const { id } of privata) this.blevPrivat(id);
         for (const k of konflikter) this.satt(k.id, k.nu);
         if (konflikter.length) {
           this.historik = []; this.framtid = [];
@@ -129,6 +130,13 @@ export class Varld {
       }
     }
     this.skickar = false;
+  }
+
+  // Servern har sparat objektet i den privata filen. Märk det även i historiken, så att Ctrl+Z fortsätter att stämma.
+  blevPrivat(id) {
+    if (this.objekt[id]) this.objekt[id].privat = true;
+    for (const a of [...this.historik, ...this.framtid, this.ko].flat()) if (a.id === id) for (const o of [a.fore, a.efter]) if (o) o.privat = true;
+    this.vidBygge(id);
   }
 
   // ---------------------------------------------------------------- texturer

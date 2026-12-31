@@ -327,6 +327,7 @@ export class Bygg {
     const kat = el('input', { value: o.kategori ?? '', placeholder: kategori({ ...o, kategori: '' }, id), onchange: e => satt('kategori', e.target.value.trim()) }); kat.setAttribute('list', 'kategorier');
     $('kategorier').replaceChildren(...[...new Set(Object.entries(this.varld.objekt).map(([i, x]) => kategori(x, i)))].map(k => el('option', { value: k })));
     barn.push(avsnitt('Skylt och kategori', false, kryss('skylt', 'Skylt med namnet'), ...(o.skylt ? [rad('Typsnitt', val('typsnitt', TYPSNITT)), rad('Textfärg', farg('skyltfarg', '#ffffff')), rad('Skyltfärg', farg('skyltbakgrund', '#26282c'))] : []),
+      el('label', { className: 'kryss', title: o.privat ? 'Ett privat objekt kan inte bli publikt igen i motorn' : 'Sparas i mappen privat i stället för i världsfilen på GitHub' }, el('input', { type: 'checkbox', checked: !!o.privat, disabled: !!o.privat, onchange: () => satt('privat', true) }), 'Privat, sparas bara på Dans dator'),
       rad('Kategori', kat), rad('Typ', el('span', { textContent: (o.modell && this.varld.modeller.katalog[o.modell]?.namn) || TYPER[o.typ]?.namn || o.typ })), kryss('last', 'Låst, går inte att klicka på')));
     const onskan = el('textarea', { rows: 1, placeholder: 'Till exempel: ge bordet en vas', ariaLabel: 'Önskemål till Claude om objektet', value: this.onskan[id] ?? '', oninput: e => { this.onskan[id] = e.target.value; } });
     barn.push(avsnitt('Önskemål till Claude', false, onskan, el('button', { type: 'button', textContent: 'Spara i loggen', onclick: async () => {
