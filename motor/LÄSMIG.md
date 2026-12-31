@@ -208,7 +208,7 @@ rullar med mushjulet. Det gäller tills sidan laddas om.
 
 Vädret växlar lugnt av sig självt mellan klart, mulet, regn, dimma och blåst, ett nytt ungefär var femte minut. Det är samma
 för alla som är inne. Under "Klocka, väder och stadsljud" i byggläget väljer du ett bestämt väder för alla, och volymen eller "Stäng
-av allt" för den egna datorn. Valet av väder sparas i `../privat/vader.json` (`vader.py`).
+av väder och ljud" för den egna datorn. Valet av väder sparas i `../privat/vader.json` (`vader.py`).
 
 Klockan är också gemensam. Den börjar på `klockan` i `varld.json` när motorn startar och går sedan vidare, även när ingen
 är inne. Reglaget och "Stoppa tiden" gäller alla, tills motorn stängs. Bara du kan ändra väder och klocka, inte gästen.

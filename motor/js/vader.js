@@ -193,7 +193,7 @@ export class Vader {
     const av = el('input', { type: 'checkbox', checked: this.egna.av, onchange: () => this.minns({ av: av.checked }) });
     // Fälten ligger i samma ruta som klockan, så att de följer med vart panelen än flyttar den.
     const ruta = el('div', { id: 'vaderval', style: 'display:flex;flex-direction:column;gap:7px;padding-top:7px' },
-      el('label', { className: 'bara-dan', title: 'Gäller för alla som är inne' }, 'Väder ', val), el('label', {}, 'Ljudets volym ', volym), el('label', { className: 'kryss', title: 'Gäller bara den här datorn' }, av, ' Stäng av allt'));
+      el('label', { className: 'bara-dan', title: 'Gäller för alla som är inne' }, 'Väder ', val), el('label', {}, 'Ljudets volym ', volym), el('label', { className: 'kryss', title: 'Gäller bara den här datorn' }, av, ' Stäng av väder och ljud'));
     const klockan = document.getElementById('tid')?.closest('details'); if (!klockan) return document.getElementById('panel')?.append(ruta);
     klockan.querySelector('summary').textContent = 'Klocka, väder och stadsljud'; klockan.append(ruta);
     this.stoppruta = document.getElementById('tidstopp'); for (const x of [document.getElementById('tid'), this.stoppruta.closest('label')]) { x.classList.add('bara-dan'); x.title = 'Gäller för alla som är inne'; }
