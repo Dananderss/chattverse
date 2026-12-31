@@ -5,7 +5,7 @@ Stäng det svarta fönstret för att stänga av. Det enda som behövs är Python
 
 ## Gå runt
 
-WASD och mus. Shift springer, mellanslag hoppar, E lyssnar på en dialog, Q pausar den, Tab växlar till byggläget.
+WASD och mus. Shift springer, mellanslag hoppar, E lyssnar på en dialog, Q pausar den, N fäller upp kartan, Tab växlar till byggläget.
 
 ## Pekskärm
 
@@ -173,6 +173,21 @@ Ett hus kan ha en egen yta på insidan. Markera huset och välj färg, textur oc
 `/karta.html`, eller knappen Kartan i byggläget, är en karta i 2D där man ritar hur staden ska se ut. Den ändrar inget i
 världen. Allt sparas av sig självt i `../privat/karta/karta.json`, se `karta.py`. Bilden under kartan heter `flygbild.png`
 och ligger i samma mapp. Gästen kommer inte åt kartan.
+
+## Kartan i spelet
+
+N fäller upp en vikt papperskarta bredvid spelet, en gång till visar hela staden och en tredje gång viker ihop den. Den ritas
+ur världen som den är just nu (`js/vikkarta.js`), så den följer med när staden byggs om. Dimman lättar där man går, inte där
+man flyger i byggläget. Namnen kommer när man har varit framme vid platsen.
+
+- Det utforskade sparas i spelarens egen webbläsare, så varje dator, surfplatta och telefon har sin egen dimma. Inget skickas
+  till servern. "Lägg tillbaka dimman" under Mer i byggläget börjar om.
+- Rum under jord, nedgångar med lucka och nedgångar inne i hus ritas först när man har varit i dem. Hissar, skulpturer, figurer
+  och saker inne i hus ritas aldrig. En helt ny sort av objekt syns inte förrän den räknas upp i `lasVarlden`.
+- Under **Kartan** i redigeraren väljer du "Hemlig tills man hittar den" eller "Visas aldrig" för ett objekt. Där väljer du också
+  vad en skylt, eller vad som helst, tipsar om. Den som går nära får ett rött frågetecken på kartan, åt rätt håll eller ungefär
+  där platsen ligger, med en egen anteckning om du vill. Ett tips om något privat gör skylten privat.
+- I `varld.json` heter fälten `"karta": "hemlig"` och `"ledtrad": {"till": "id", "sort": "ungefar", "text": "..."}`.
 
 ## Böjda vägar och fria ytor
 

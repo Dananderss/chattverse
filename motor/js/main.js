@@ -21,6 +21,7 @@ import { Andra, Gastruta, byggfraga } from './gast.js';
 import { Samlare } from './samla.js';
 import { Vader } from './vader.js';
 import { Pek } from './pek.js';
+import { Vikkarta } from './vikkarta.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
 let toastTid;
@@ -76,6 +77,7 @@ function byggLage(pa) {
   if (pa) document.exitPointerLock?.(); else { spelare.pos.y = Math.min(spelare.pos.y, 60); las(); }
 }
 new Byggpanel(bygg);   // efter gästkollen, så att panelen vet vem som bygger
+const vikkarta = new Vikkarta({ varld, spelare, jag, sagTill, bygg });   // efter panelen, som ordnar om redigeraren
 $('ga').onclick = () => {
   gaIn(); if (!jag.fraga || pek.pa) return;   // på pekskärm går det inte att bygga, så frågan väntar till en dator
   jag.fraga = false; byggfraga((far, val) => { if (far) andra.vidBygg(true); else if (val === 'egen') sagTill('Dan får se ditt svar.', 5000); });
@@ -89,6 +91,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && igang) { e.preventDefault(); arkiv.visa(); }
   if (e.code === 'KeyU' && !e.repeat && !e.ctrlKey && igang && !jag.gast) { e.preventDefault(); uppslag.visa(); }
   if (e.code === 'KeyK' && !e.repeat && !e.ctrlKey && igang && !jag.gast) { e.preventDefault(); karaktarer.visa(); }
+  if (e.code === 'KeyN' && !e.repeat && !e.ctrlKey && igang && !spelare.flyger) vikkarta.tangent();
   if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && igang) jag.tredje = !jag.tredje;
   if (e.code === 'Tab' && !(e.shiftKey && spelare.flyger)) { e.preventDefault(); byggLage(!spelare.flyger); }
   if (e.code === 'Space' && igang) e.preventDefault();
@@ -99,7 +102,7 @@ addEventListener('keydown', e => {
 
 let forra = performance.now();
 function steg(dt) {
-  hissar.uppdatera(dt, igang); spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); liv.uppdatera(dt, igang); suggan.uppdatera(dt, igang); vader.uppdatera(dt, igang); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld(); lappar.uppdatera(igang);
+  hissar.uppdatera(dt, igang); spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); liv.uppdatera(dt, igang); suggan.uppdatera(dt, igang); vader.uppdatera(dt, igang); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld(); lappar.uppdatera(igang); vikkarta.uppdatera(dt, igang);
   dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera(); const tips = hissar.tips || lappar.tips || suggan.tips; if (tips && !dialog.nu) $('tips').textContent = tips;
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
@@ -108,7 +111,8 @@ function steg(dt) {
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
 uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); bygg.markera(id); bygg.flygTill(id); } };
-window.verse = { pek, suggan, lappar, jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, vader, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
+window.verse = { pek, vikkarta, suggan, lappar, jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, vader, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
+window.verse.pek?.knapp('Karta', () => vikkarta.vaxla());
 const fraga = new URLSearchParams(location.search);
 if (fraga.get('uppslag') && !jag.gast) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
 if (fraga.get('ga')) sagTill(karaktarer.gaTill(fraga.get('ga')) ? 'Du står framför det du letade efter. Klicka på Gå in.' : `Hittar inte ${fraga.get('ga')} i den här världen.`, 8000);

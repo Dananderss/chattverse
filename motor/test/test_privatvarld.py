@@ -45,6 +45,12 @@ class Prov(unittest.TestCase):
         self.assertEqual(self.gor("f", FIGUR, {**OPPEN, "privat": False})["privata"][0]["nu"], FIGUR)
         self.assertEqual(self.gor("f", OPPEN, {**OPPEN, "pos": [2, 0, 0]})["konflikter"], [])
 
+    def test_ledtrad_till_nagot_privat_blir_privat(self):
+        self.gor("f", None, FIGUR)
+        tips = {**BORD, "ledtrad": {"till": "f"}}
+        self.assertEqual(self.gor("bord", BORD, tips)["privata"], [{"id": "bord", "nu": {**tips, "privat": True}}])
+        self.assertNotIn("bord", self.publik())
+
     def test_kopia_foljer_med(self):
         self.gor("f", None, FIGUR)
         self.gor("figur-2", None, {**FIGUR, "pos": [1, 0, 0]})
