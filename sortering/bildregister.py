@@ -1,11 +1,12 @@
 """Kopplar varje bild i chatten till meddelandet där den delades och föreslår ett nytt filnamn.
 
-  python bildregister.py ratta FIL      för in rättelser, en per rad: "filnamn = kategori_detalj_syfte"
+  python bildregister.py ratta FIL      för in rättelser, en per rad: "filnamn = kategori_detalj_syfte", och raden "Godkända: 12, 40-95"
+  python bildregister.py mini           gör små bilder till oversikt.html. Kräver Pillow, som finns i ComfyUI:s Python
   python bildregister.py kasta          lägger bilderna märkta DELETE i Papperskorgen
   python bildregister.py mat            läser de rättade bilderna igen och räknar träffarna mot rättelserna
-  python bildregister.py prov [antal]   sorterar några nya bilder spridda över tiden och skriver prov.html
+  python bildregister.py prov [antal]   sorterar några nya bilder spridda över tiden
   python bildregister.py alla           sorterar resten. Går att avbryta och starta om.
-  python bildregister.py skriv          skriver register.csv, prov.html och oversikt.html igen, utan modellen
+  python bildregister.py skriv          skriver register.csv och oversikt.html igen, utan modellen
 
 Inget byter namn på disken. Allt hamnar i privat/bildregister, som aldrig följer med i Git.
 Bilderna läses av en lokal modell i Ollama. Namnen byggs som kategori_detalj_datum, till exempel
@@ -21,7 +22,6 @@ Personnamn sätts bara om namnet står i chatten intill bilden eller i bilden. A
 import base64
 import csv
 import hashlib
-import html
 import json
 import os
 import re
@@ -32,6 +32,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 import sortera
 
@@ -87,10 +88,19 @@ def tolka(namn, syften):
     return {"kategori": kategori.lower(), "detalj": "-".join(x for x in resten.split("_") if x), "syfte": ", ".join(s for s in syften if s in hittade)}
 
 
-def ratta(text, filer):
-    """Läser rättelserna. Ett okänt filnamn stoppar allt, så att ingen rättelse tappas bort."""
+def ratta(text, filer, namn_nu=None):
+    """Läser rättelserna. Ett okänt filnamn stoppar allt, så att ingen rättelse tappas bort.
+    En godkänd bild behåller namnet den har i registret, namn_nu. "40-95" är alla bilder i registret mellan de numren."""
     ut = {}
     for rad in text.splitlines():
+        if rad.startswith("Godkända:"):
+            for del_ in rad[9:].split(","):
+                a, _, till = del_.strip().partition("-")
+                hittade = {f: n for f, n in (namn_nu or {}).items() if int(a) <= int(f[:8]) <= int(till or a)}
+                if not hittade:
+                    raise ValueError(f"Ingen bild har numret {del_.strip()}")
+                ut |= {f: n for f, n in hittade.items() if f not in ut}
+            continue
         if "=" in rad:
             fil, namn = (x.strip() for x in rad.split("=", 1))
             if fil not in filer or not namn or re.search(r'[<>:"/\\|?*]', namn):
@@ -237,37 +247,30 @@ def skriv(poster, medd):
     return med
 
 
-def angelagen(p):
-    """Det som bara ägaren kan avgöra kommer först."""
-    return next((i for i, o in enumerate(("gick inte", "osäker", "vem är", "namnet")) if o in p["oklart"]), 9)
+def skriv_sida(med, medd, namn, rubrik, om):
+    grannar = {p["nr"]: [j for j, _ in intill(medd, p["nr"])] for p in med}
+    data = {"rubrik": rubrik, "om": om, "kategorier": list(KATEGORIER), "syften": list(las("syften.json", {})),
+            "medd": {j: [medd[j]["vem"], medd[j]["text"][:250], bool(medd[j]["media"])] for g in grannar.values() for j in g},
+            "bilder": [{"fil": p["fil"], "nr": p["nr"], "bild": "../chatt/" + quote(p["fil"]), "datum": p["tid"][:10], "kategori": p["kategori"], "detalj": p["detalj"], "syfte": p["syfte"],
+                        "mini": f"mini/{quote(p['fil'])}.jpg" if (UT / "mini" / f"{p['fil']}.jpg").is_file() else "../chatt/" + quote(p["fil"]),
+                        "forslag": p["förslag"], "oklart": p["oklart"], "beskrivning": p["beskrivning"], "dubblett": bool(p["dubblett"]), "intill": grannar[p["nr"]]} for p in med]}
+    mall = Path(__file__).with_name("oversikt.html").read_text(encoding="utf-8")
+    (UT / namn).write_text(mall.replace("DATA", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"), 1), encoding="utf-8")
 
 
-def skriv_sida(med, medd, namn, rubrik):
-    e, kort, syften = html.escape, [], las("syften.json", {})
-    for p in med:
-        rader = "".join(f"<p{' class=har' if j == p['nr'] else ''}><i>{e(m['vem'])}:</i> {'<b>[bilden]</b> ' if j == p['nr'] else '[fil] ' if m['media'] else ''}{e(m['text'][:250])}</p>"
-                        for j, m in intill(medd, p["nr"]))
-        val = "".join(f"<option{' selected' if k == p['kategori'] else ''}>{k}</option>" for k in (*KATEGORIER, "DELETE"))
-        kort.append(f"""<article data-kat="{p['kategori']}" data-oklar="{int(bool(p['oklart']))}" data-fil="{e(p['fil'])}" data-datum="{p['tid'][:10].replace('-', '')}"><a href="../chatt/{e(p['fil'])}" target=_blank><img src="../chatt/{e(p['fil'])}" alt="{e(p['beskrivning'])}" loading=lazy></a>
-<div><h2>{e(p['nytt'])}</h2>{f'<p class=oklar>Oklart: {e(p["oklart"])}</p>' if p['oklart'] else ''}<p>{e(p['beskrivning'])}</p>
-<p><select aria-label=Kategori>{val}</select> <input aria-label="Detalj eller namn" value="{e(p['detalj'])}" placeholder="detalj eller namn"> <input aria-label=Syfte list=syften value="{e(p['syfte'])}" placeholder="syfte, till exempel Hus">{f"<button type=button class=ta>Ta förslaget {e(p['förslag'])}</button>" if p['förslag'] else ''}</p>
-<p class=svag>Hette {e(p['fil'])}</p><details><summary>{p['tid']}, meddelandena intill</summary>{rader}</details></div></article>""")
-    (UT / namn).write_text(f"""<!doctype html><html lang=sv><meta charset=utf-8><meta name=viewport content="width=device-width"><title>{rubrik}</title>""" + """
-<style>:root{color-scheme:light dark}body{font:16px/1.45 system-ui;max-width:900px;margin:0 auto;padding:16px 16px 90px}article{content-visibility:auto;contain-intrinsic-size:auto 300px;display:flex;gap:16px;padding:16px 0;border-top:1px solid #8886}
-article>a{flex:0 0 220px}img{width:220px;max-height:260px;object-fit:contain}article>div{flex:1;min-width:0}h2{font-size:18px;margin:0;overflow-wrap:anywhere}p{margin:6px 0}.oklar{font-weight:600}.svag{opacity:.7;font-size:14px;overflow-wrap:anywhere}
-.har{border-left:3px solid;padding-left:8px}select,input,button{font:inherit;padding:4px 8px}[hidden]{display:none!important}.andrad h2{text-decoration:line-through}footer{position:fixed;bottom:0;left:0;right:0;padding:12px 16px;background:Canvas;border-top:1px solid #8886}
-@media(max-width:600px){article{flex-direction:column}}</style>
-"""
-        + f"<h1>{rubrik}</h1><p>Inget har bytt namn än. De osäkra kommer först. Ändra kategori, detalj, personnamn eller syfte där det är fel, eller välj DELETE. Ändringarna sparas i webbläsaren, så du kan ta det i omgångar. Tryck sedan på knappen längst ner och klistra in rättelserna i projektet.</p>"
-        + "<p><select id=visa aria-label=Visa><option value=''>Alla</option><option value=oklar>Bara osäkra</option>" + "".join(f"<option>{k}</option>" for k in KATEGORIER) + "</select> <span id=antal role=status></span></p>"
-        + "<datalist id=syften>" + "".join(f"<option value='{e(k)}'>" for k in syften) + "</datalist>"
-        + "".join(kort) + """<footer><button id=k>Kopiera rättelserna</button> <span id=s role=status></span></footer><script>
-const A=[...document.querySelectorAll('article')],F=a=>[...a.querySelectorAll('select,input')],v=a=>F(a).map(f=>f.value.trim()),N='bildnamn|'+document.title,S=JSON.parse(localStorage[N]||'{}');
-A.forEach(a=>{const i=a.dataset.fil,m=()=>a.classList.toggle('andrad',v(a).join('|')!==a.fore);a.fore=v(a).join('|');if(S[i])F(a).forEach((f,n)=>f.value=S[i][n]);m();a.oninput=()=>{if(m())S[i]=v(a);else delete S[i];localStorage[N]=JSON.stringify(S)}});
-document.querySelectorAll('.ta').forEach(b=>b.onclick=()=>{b.previousElementSibling.value=b.textContent.slice(14);b.closest('article').oninput()});
-const filtrera=()=>{let n=0;A.forEach(a=>{a.hidden=visa.value&&(visa.value==='oklar'?a.dataset.oklar!=='1':a.dataset.kat!==visa.value);n+=!a.hidden});antal.textContent=n+' bilder'};visa.onchange=filtrera;filtrera();
-k.onclick=async()=>{const r=A.filter(a=>v(a).join('|')!==a.fore).map(a=>`${a.dataset.fil} = ${v(a).filter(Boolean).map(x=>x.replace(/, /g,'_').replace(/ /g,'-')).join('_')}`);if(!r.length)return s.textContent='Du har inte ändrat något';
-const t='Rättelser av bildnamn:\\n'+r.join('\\n');try{await navigator.clipboard.writeText(t);s.textContent=`${r.length} rättelser kopierade`}catch{prompt('Kopiera texten:',t)}};</script></html>""", encoding="utf-8")
+def mini(poster):
+    from PIL import Image, ImageOps
+    (UT / "mini").mkdir(exist_ok=True)
+    for p in poster:
+        ut = UT / "mini" / f"{p['fil']}.jpg"
+        if p["fil"] and not ut.is_file():
+            try:
+                with Image.open(CHATT / p["fil"]) as b:
+                    b = ImageOps.exif_transpose(b).convert("RGB")
+                    b.thumbnail((360, 360))
+                    b.save(ut, quality=80)
+            except OSError as fel:
+                print(p["fil"], fel)
 
 
 def traffar(rattade, syften, svar):
@@ -299,16 +302,18 @@ def kasta(filer):
 
 def main():
     val = sys.argv[1] if len(sys.argv) > 1 else ""
-    if val not in ("ratta", "kasta", "mat", "prov", "alla", "skriv"):
+    if val not in ("ratta", "kasta", "mat", "prov", "alla", "skriv", "mini"):
         sys.exit(__doc__)
     UT.mkdir(parents=True, exist_ok=True)
     filer = {f.name for f in CHATT.iterdir()}
     rattade, syften = las("rattelser.json", {}), las("syften.json", {})
     if val == "ratta":
-        rattade |= ratta(Path(sys.argv[2]).read_text(encoding="utf-8"), filer | set(rattade))
+        with (UT / "register.csv").open(encoding="utf-8-sig", newline="") as f:
+            nu = {r["gammalt namn"]: "_".join(x for x in (r["kategori"], r["detalj"], r["syfte"].replace(", ", "_")) if x) for r in csv.DictReader(f, delimiter=";")}
+        nya = ratta(Path(sys.argv[2]).read_text(encoding="utf-8"), filer | set(rattade), nu)
+        rattade |= nya
         (UT / "rattelser.json").write_text(json.dumps(rattade, ensure_ascii=False, indent=1), encoding="utf-8")
-        for fil, namn in rattade.items():
-            print(fil[:8], tolka(namn, syften))
+        print(f"{len(nya)} införda, {len(rattade)} sammanlagt")
     bort = {f for f, n in rattade.items() if "DELETE" in n.split("_")}
     if val == "kasta":
         kasta([CHATT / f for f in sorted(bort) if f in filer])
@@ -316,6 +321,8 @@ def main():
     poster = [p for p in koppla(medd, [f.name for f in CHATT.iterdir()]) if p["chattnamn"] not in bort and p["fil"] not in bort]
     if saknas := [p["chattnamn"] for p in poster if not p["fil"]]:
         print("Filen saknas:", ", ".join(saknas))
+    if val == "mini":
+        mini(poster)
     urval, valda = UT / "prov.json", poster
     if val == "mat":
         valda = [p for p in poster if p["fil"] in rattade]
@@ -332,9 +339,8 @@ def main():
         for v in sorted({r.get("v", 1) for r in rader}):
             print(f"Instruktion {v}:", traffar(rattade, syften, {r["chattnamn"]: r for r in rader if r.get("v", 1) == v}))
     med = skriv(poster, medd)
-    visa = set(las("prov.json", []))
-    skriv_sida([p for p in med if p["chattnamn"] in visa], medd, "prov.html", "Prov på bildnamn")
-    skriv_sida(sorted(med, key=angelagen), medd, "oversikt.html", "Bilderna i chatten")
+    kvar = [p for p in med if p["fil"] not in rattade]
+    skriv_sida(kvar, medd, "oversikt.html", "Bilderna i chatten", las("om.json", []))
 
 
 if __name__ == "__main__":

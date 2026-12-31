@@ -37,7 +37,10 @@ class Prov(unittest.TestCase):
         self.assertEqual(b.tolka("djur_MVP_hund_snö", syften), {"kategori": "djur", "detalj": "hund-snö", "syfte": "MVP"})
         n = b.namnge([{"nr": 1, "fil": "a.JPG", **b.tolka("konst_hemma_hos_kim", syften), "tid": "2024-01-02 10:00"}])
         self.assertEqual(n[0]["nytt"], "konst_hemma-hos-Kim_20240102.jpg")
-        for fel in ("c.jpg = meme", "a.jpg = ../x"):
+        nu = {f"0000000{i}-A.jpg": f"mat_{i}" for i in (1, 2, 3, 5)}
+        r = b.ratta("00000002-A.jpg = djur_hund\nGodkända: 1-3, 5", set(nu), nu)
+        self.assertEqual(r, {**nu, "00000002-A.jpg": "djur_hund"})
+        for fel in ("Godkända: 4", "c.jpg = meme", "a.jpg = ../x"):
             with self.assertRaises(ValueError):
                 b.ratta(fel, {"a.jpg"})
 

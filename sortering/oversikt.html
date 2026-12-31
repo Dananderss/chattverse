@@ -1,0 +1,60 @@
+<!doctype html><html lang=sv><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Bilderna i chatten</title>
+<style>:root{color-scheme:light dark;--linje:#8886}*{box-sizing:border-box}[hidden]{display:none!important}
+body{font:16px/1.45 system-ui;margin:0 auto;max-width:1500px;padding:16px 16px 150px}h1{font-size:24px;margin:0 0 8px}.text{max-width:800px;margin:8px 0}
+select,input,button{font:inherit;padding:6px 10px;max-width:100%}.rad{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:16px 0}
+.kort{border:1px solid var(--linje);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.valj{border:0;background:none;padding:0;height:170px;cursor:pointer;color:inherit}.valj img{width:100%;height:100%;object-fit:contain}
+.kort:has([aria-pressed=true]){outline:4px solid #2f6fed}.namn{font-weight:600;font-size:14px;overflow-wrap:anywhere}.svag{font-size:13px;opacity:.75;overflow-wrap:anywhere}
+.kort button.mer{font-size:14px;padding:2px 8px;align-self:start;margin-top:auto}
+footer{position:fixed;inset:auto 0 0;background:Canvas;border-top:1px solid var(--linje);padding:10px 16px}footer .rad+.rad{margin-top:8px}
+dialog{max-width:min(900px,95vw);max-height:92vh;overflow:auto}dialog img{max-width:100%;max-height:60vh;display:block;margin:auto}.har{border-left:3px solid;padding-left:8px}</style>
+<h1 id=rubrik></h1><div class=text id=om></div>
+<div class=rad><label>Visa <select id=grupp></select></label><label><input type=checkbox id=klara> Visa även klara</label><span id=antal role=status></span>
+<button id=fore>Förra sidan</button><button id=nasta>Nästa sida</button></div>
+<div id=grid></div><datalist id=syften></datalist>
+<footer><div class=rad id=andra><b id=valda></b><select id=kat aria-label=Kategori></select><input id=detalj aria-label="Beskrivning eller namn" placeholder="beskrivning eller namn"><input id=syfte aria-label=Syfte list=syften placeholder="syfte, till exempel Hus"><button id=satt>Ändra de valda</button><button id=bort>Märk DELETE</button><button id=avmark>Avmarkera</button></div>
+<div class=rad><button id=godkann></button><button id=markera>Markera alla på sidan</button><button id=angra>Ångra senaste</button><button id=kopiera>Kopiera till projektet</button><span id=status role=status></span></div></footer>
+<dialog id=stor><button id=stang>Stäng</button><img id=storbild alt=""><p id=storinfo></p><div id=samtal></div></dialog>
+<script id=data type=application/json>DATA</script>
+<script>
+const $=i=>document.getElementById(i),D=JSON.parse($('data').textContent),B=D.bilder,SIDA=60,N='bilder|'+D.rubrik;
+let S=JSON.parse(localStorage.getItem(N)||'{}'),V=new Set,sida=0,visas=[];const historik=[];   // S: filnamn till {n: nytt namn} eller {ok: 1}
+const el=(t,p={},...b)=>{const e=Object.assign(document.createElement(t),p);e.append(...b);return e};
+const delar=b=>S[b.fil]?.n??[b.kategori,b.detalj,b.syfte],namn=b=>delar(b).filter(Boolean).join('_').replace(/, /g,'_');
+const spara=()=>localStorage.setItem(N,JSON.stringify(S)),andra=(lista,f)=>{historik.push(JSON.stringify(S));if(historik.length>50)historik.shift();lista.forEach(f);spara();V.clear();rita()};
+const G=[['Osäker kategori',b=>/osäker|gick inte/.test(b.oklart)],['Vem är det?',b=>/vem är/.test(b.oklart)],['Stämmer namnet?',b=>/namnet/.test(b.oklart)],
+  ...D.kategorier.map(k=>[`Säkra: ${k}`,b=>!b.oklart&&b.kategori===k]),...[...new Set(B.map(b=>b.forslag).filter(Boolean))].sort().map(s=>[`Förslag på syfte: ${s}`,b=>b.forslag===s]),
+  ['Samma bild flera gånger',b=>b.dubblett],['Alla',()=>true]];
+function rita(){
+  G.forEach(([t,f],i)=>{const n=B.filter(b=>f(b)&&!S[b.fil]).length;$('grupp').options[i].textContent=`${t} (${n} kvar)`});
+  const alla=B.filter(b=>G[$('grupp').value][1](b)&&($('klara').checked||!S[b.fil])),sidor=Math.max(1,Math.ceil(alla.length/SIDA));
+  sida=Math.min(sida,sidor-1);visas=alla.slice(sida*SIDA,(sida+1)*SIDA);
+  $('antal').textContent=`${alla.length} bilder, sida ${sida+1} av ${sidor}. ${Object.keys(S).length} av ${B.length} är klara.`;$('fore').disabled=!sida;$('nasta').disabled=sida>=sidor-1;
+  $('grid').replaceChildren(...visas.map(b=>{
+    const k=el('button',{type:'button',className:'valj',onclick(){V.has(b)?V.delete(b):V.add(b);this.ariaPressed=V.has(b);fot()}},el('img',{src:b.mini,alt:b.beskrivning,loading:'lazy'}));k.ariaPressed=V.has(b);
+    return el('div',{className:'kort'},k,el('div',{className:'namn',textContent:namn(b)}),el('div',{className:'svag',textContent:[S[b.fil]?.n?'Ändrad':S[b.fil]?'Godkänd':b.oklart,b.forslag&&!S[b.fil]?`Syfte: ${b.forslag}?`:'',b.datum].filter(Boolean).join(' · ')}),
+      el('button',{type:'button',className:'mer',textContent:'Bild och samtal',onclick:()=>visa(b)}))}));
+  fot();
+}
+function fot(){$('andra').hidden=!V.size;$('valda').textContent=`${V.size} valda`;const n=visas.filter(b=>!V.has(b)&&!S[b.fil]).length;$('godkann').disabled=!n;$('godkann').textContent=`Godkänn ${V.size?'de andra ':'alla '}${n} på sidan`;$('angra').disabled=!historik.length}
+function visa(b){$('storbild').src=b.bild;$('storbild').alt=b.beskrivning;$('storinfo').textContent=`${namn(b)}. ${b.beskrivning} Filen heter ${b.fil}.`;
+  $('samtal').replaceChildren(...b.intill.map(i=>{const [vem,text,fil]=D.medd[i];return el('p',{className:i===b.nr?'har':''},el('i',{textContent:vem+': '}),i===b.nr?'[bilden] ':fil?'[fil] ':'',text)}));$('stor').showModal()}
+$('rubrik').textContent=D.rubrik;$('om').append(...D.om.map(t=>el('p',{textContent:t})));$('grupp').append(...G.map((g,i)=>el('option',{value:i})));
+$('kat').append(el('option',{value:'',textContent:'samma kategori'}),...D.kategorier.map(k=>el('option',{textContent:k})));$('syften').append(...D.syften.map(s=>el('option',{value:s})));
+$('grupp').value=Math.max(0,G.findIndex(g=>B.some(b=>g[1](b)&&!S[b.fil])));
+$('grupp').onchange=()=>{sida=0;V.clear();rita()};$('klara').onchange=()=>{V.clear();rita()};const byt=d=>{sida+=d;V.clear();rita();scrollTo(0,0)};$('fore').onclick=()=>byt(-1);$('nasta').onclick=()=>byt(1);
+const stad=x=>x.trim().replace(/[<>:"/\\|?*=]/g,'').replace(/[\s_]+/g,'-');
+$('satt').onclick=()=>{const k=$('kat').value,d=stad($('detalj').value),s=$('syfte').value.split(',').map(stad).filter(Boolean).join('_');if(!k&&!d&&!s)return $('status').textContent='Välj först vad som ska ändras';
+  andra([...V],b=>{const f=delar(b);S[b.fil]={n:[k||f[0],d||f[1],s||f[2]]}});$('kat').value=$('detalj').value=$('syfte').value=''};
+$('bort').onclick=()=>andra([...V],b=>S[b.fil]={n:[delar(b)[0].replace('_DELETE','')+'_DELETE','','']});$('avmark').onclick=()=>{V.clear();rita()};
+$('markera').onclick=()=>{visas.forEach(b=>V.add(b));rita()};$('godkann').onclick=()=>{const kvar=new Set(V);andra(visas.filter(b=>!V.has(b)&&!S[b.fil]),b=>S[b.fil]={ok:1});V=kvar;rita();scrollTo(0,0)};
+$('angra').onclick=()=>{S=JSON.parse(historik.pop());spara();rita()};$('stang').onclick=()=>$('stor').close();
+// Godkända bilder skrivs som nummer, med streck när alla mellan två nummer är godkända.
+function text(){const r=[],o=[...B].sort((a,b)=>a.fil<b.fil?-1:1);let f=null,s=null;const lagg=()=>{if(f)r.push(f===s?f:`${f}-${s}`);f=s=null};
+  for(const b of o){if(S[b.fil]?.ok){const n=String(parseInt(b.fil));f??=n;s=n}else lagg()}lagg();
+  return ['Rättelser av bildnamn:',...o.filter(b=>S[b.fil]?.n).map(b=>`${b.fil} = ${namn(b)}`),...(r.length?['Godkända: '+r.join(', ')]:[])].join('\n')}
+$('kopiera').onclick=async()=>{const t=text();if(!Object.keys(S).length)return $('status').textContent='Du har inte gått igenom något än';
+  try{await navigator.clipboard.writeText(t);$('status').textContent='Kopierat. Klistra in det i projektet.'}catch{prompt('Kopiera texten:',t)}};
+rita();
+</script></html>
