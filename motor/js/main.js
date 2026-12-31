@@ -8,6 +8,8 @@ import { Maklare, Foto } from './maklare.js';
 import { Manus } from './manus.js';
 import { Rita } from './rita.js';
 import { Jag } from './jag.js';
+import { Arkiv } from './arkiv.js';
+import { Andra, Gastruta } from './gast.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
 let toastTid;
@@ -31,11 +33,21 @@ spelare.stallTill(varld.data.start.pos, varld.data.start.vrid);
 bygg.vaxla(false);
 const jag = new Jag({ scen, kamera, duk, varld, spelare, jag: await hamta('/api/jag').catch(() => ({ namn: 'Dan', figur: {} })) });
 
+
+// Gästen ser samma värld, men får bara bygga när Dan har sagt ja.
+const arkiv = new Arkiv(), farBygga = () => !jag.gast || jag.bygg;
+const andra = new Andra({ scen, varld, spelare, jag, vidBygg: far => { if (far === jag.bygg) return; jag.bygg = far; $('tabrad').hidden = !far; sagTill(far ? 'Du får bygga nu. Tryck Tab.' : 'Bygget är stängt för gäster.', 5000); if (!far && spelare.flyger) byggLage(false); } });
+document.body.classList.toggle('gast', !!jag.gast); maklare.gast = varld.gast = jag.gast;
+if (jag.gast) { $('tabrad').hidden = !jag.bygg; $('gastnot').hidden = false; $('gastnot').textContent = `Välkommen, ${jag.namn}. Det du skriver till Mäklaren sparas på Dans dator, och Dan kan läsa det.`; } else new Gastruta(varld);
+$('arkivknapp').onclick = () => arkiv.visa();
+maklare.vidStang = arkiv.vidStang = () => { if (igang && !spelare.flyger && !jag.redigerar) las(); };
+
 let igang = false;
 const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
-function gaIn() { igang = spelare.aktiv = true; $('start').hidden = true; las(); }
+function gaIn() { igang = andra.igang = spelare.aktiv = true; $('start').hidden = true; las(); }
 function byggLage(pa) {
-  jag.redigera(false); igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; spelare.hast.set(0, 0, 0); bygg.vaxla(pa); maklare.byggLage(pa);
+  if (pa && !farBygga()) return sagTill('Bara Dan kan bygga just nu.');
+  jag.redigera(false); igang = andra.igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; spelare.hast.set(0, 0, 0); bygg.vaxla(pa); maklare.byggLage(pa);
   if (pa) document.exitPointerLock?.(); else { spelare.pos.y = Math.min(spelare.pos.y, 60); las(); }
 }
 $('ga').onclick = gaIn;
@@ -45,6 +57,7 @@ duk.addEventListener('click', () => { if (igang && !spelare.flyger && !jag.redig
 addEventListener('keydown', e => {
   if (skriver()) return;
   if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && igang) { jag.redigera(!jag.redigerar); if (!jag.redigerar && !spelare.flyger) las(); }
+  if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && igang) { e.preventDefault(); arkiv.visa(); }
   if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && igang) jag.tredje = !jag.tredje;
   if (e.code === 'Tab' && !(e.shiftKey && spelare.flyger)) { e.preventDefault(); byggLage(!spelare.flyger); }
   if (e.code === 'Space' && igang) e.preventDefault();
@@ -54,11 +67,11 @@ addEventListener('keydown', e => {
 
 let forra = performance.now();
 function steg(dt) {
-  spelare.uppdatera(dt); jag.uppdatera(dt, igang); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
+  spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
   dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera();
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
   rit.render(scen, kamera);
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
-window.verse = { jag, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen
+window.verse = { jag, andra, arkiv, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen

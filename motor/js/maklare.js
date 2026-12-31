@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import { hamta } from './varld.js';
 import { HUMOR } from './replik.js';
 import { skriver } from './spelare.js';
+import { rader as chattrader } from './arkiv.js';
 
 const $ = id => document.getElementById(id);
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
 const VAL = { godkant: 'Godkänn', ja_och: 'Ja, och…', nej_men: 'Nej, men…', kanske: 'Kanske senare', ratat: 'Rata' };
 const SVARAT = { godkant: 'Godkänt', ja_och: 'Ja, och', nej_men: 'Nej, men', kanske: 'Kanske senare', ratat: 'Ratat', last: 'Läst', tillbaka: 'Tillbakadraget' };
+const avSpelare = p => p.typ === 'meddelande' && p.fran !== 'Claude';   // skrivet av Dan eller en gäst
 const sist = p => p.svar.at(-1);
 
 export class Maklare {
@@ -27,14 +29,14 @@ export class Maklare {
     $('minnestext').oninput = () => this.ritaMinne(); $('minnesspara').onclick = () => this.sparaMinne();
     $('mfilter').onchange = () => this.ritaLista();
     addEventListener('keydown', e => {
-      if (!bygg.pa || skriver() || e.ctrlKey) return;
+      if (!spelare.aktiv || skriver() || e.ctrlKey || e.repeat) return;
       if (e.code === 'KeyM') { e.preventDefault(); this.oppna(!this.oppen); }
-      if (e.code === 'KeyP') { e.preventDefault(); this.foto.ta(); }
+      if (e.code === 'KeyP' && bygg.pa && !this.gast) { e.preventDefault(); this.foto.ta(); }
     });
     this.flik('samtal'); this.hamtaPoster();
   }
 
-  get ovantade() { return this.poster.filter(p => !p.svar.length && p.fran !== 'Dan'); }
+  get ovantade() { return this.poster.filter(p => !p.svar.length && !avSpelare(p)); }
   async hamtaPoster() {
     try { const d = await hamta('/api/medhjalpare'); this.poster = d.poster; this.status = d.status;
       if (this.minne === undefined || $('minnestext').value === this.minne) $('minnestext').value = this.minne = d.minne;   // osparade ändringar får ligga kvar
@@ -52,9 +54,9 @@ export class Maklare {
     $('maklarknapp').textContent = n ? `Mäklaren (${n})` : 'Mäklaren';
     document.querySelector('[data-flik=forslag]').textContent = n ? `Förslag (${n})` : 'Förslag';
     const s = this.status, redo = s?.lage === 'redo';
-    $('mstatus').textContent = this.tanker ? $('mstatus').textContent : redo ? '' : s?.lage === 'startar' ? 'Gemma startar. Loggen och bilderna fungerar ändå.' : `Gemma är inte igång: ${s?.text ?? ''} Loggen och bilderna fungerar ändå.`;
+    $('mstatus').textContent = this.tanker ? $('mstatus').textContent : redo ? '' : s?.lage === 'ritar' ? s.text : s?.lage === 'startar' ? 'Gemma startar. Loggen och bilderna fungerar ändå.' : `Gemma är inte igång: ${s?.text ?? ''} Loggen och bilderna fungerar ändå.`;
     $('mforslag').disabled = $('mfraga').disabled = !redo || !!this.tanker;
-    clearTimeout(this.statusTid); if (s?.lage === 'startar') this.statusTid = setTimeout(() => this.hamtaPoster(), 2000);
+    clearTimeout(this.statusTid); if (['startar', 'ritar'].includes(s?.lage)) this.statusTid = setTimeout(() => this.hamtaPoster(), 2000);
   }
 
   // Körs när byggläget slås på eller av. Finns obesvarade frågor dyker Mäklaren upp en gång per besök.
@@ -69,6 +71,7 @@ export class Maklare {
   oppna(pa) {
     if (this.oppen === pa) return;
     this.oppen = pa; $('maklare').hidden = !pa; this.figur.visible = pa;
+    if (pa) document.exitPointerLock?.(); else if (!this.bygg.pa) this.vidStang?.();
     if (pa) { if (!this.star || this.figur.position.distanceTo(this.kamera.position) > 30) { this.star = false; this.stallHar(); } this.galler(); this.hamtaPoster(); $('mtext').focus(); }
     else if (this.dialog.nu?.d.figur) this.dialog.avbryt();
   }
@@ -165,7 +168,7 @@ export class Maklare {
       if (tyst) return p;
       this.oppna(true); this.flik('samtal');
       this.inlagg('dan', text || 'Bild till Claude', bild && `data:image/png;base64,${bild}`);
-      this.inlagg('notis', `Sparat som ${p.id}. Claude läser loggen när du skriver i projekttråden.`);
+      this.inlagg('notis', `Sparat som ${p.id}. Claude läser loggen när ${this.gast ? 'Dan' : 'du'} skriver i projekttråden.`);
       return true;
     } catch (e) { this.varld.sagTill(`Inte sparat: ${e.message}`, 6000); return false; }
   }
@@ -177,13 +180,7 @@ export class Maklare {
   }
   kallor(kallor) {
     return el('details', { className: 'kallor' }, el('summary', { textContent: `Ur chatten (${kallor.length})` }), ...kallor.map(rader => el('div', {},
-      el('b', { textContent: rader[0].tid }), ...rader.map(m => {
-        const p = el('p', {}, el('i', { textContent: `${m.vem}: ` }), m.text), url = m.finns && `/media/chatt/${encodeURIComponent(m.media)}`;
-        if (url && m.typ === 'bild') p.append(el('img', { src: url, loading: 'lazy', alt: m.media }));
-        else if (url && (m.typ === 'video' || m.typ === 'ljud')) p.append(el(m.typ === 'video' ? 'video' : 'audio', { src: url, controls: true, preload: 'none' }));
-        if (m.media) p.append(el('small', { textContent: m.media }));
-        return p;
-      }))));
+      el('b', { textContent: rader[0].tid }), ...chattrader(rader))));
   }
   kort(p) {
     const k = el('article', { className: 'kort' });
@@ -194,7 +191,7 @@ export class Maklare {
       if (p.varfor) k.append(el('p', { className: 'svag', textContent: p.varfor }));
       if (p.bild) k.append(el('img', { src: `/media/bilder/${encodeURIComponent(p.bild)}`, loading: 'lazy', alt: 'Bild från motorn' }));
       k.append(el('p', { className: 'svag', textContent: `${p.fran}, ${p.tid}` }));
-      if (p.fran === 'Dan') { if (sist(p)) k.append(el('p', { className: 'svaret', textContent: SVARAT[sist(p).val] })); return; }
+      if (avSpelare(p)) { if (sist(p)) k.append(el('p', { className: 'svaret', textContent: SVARAT[sist(p).val] })); return; }
       const s = sist(p);
       if (s && !andra) {
         k.append(el('p', { className: 'svaret', textContent: `${SVARAT[s.val]}${s.kommentar ? `: ${s.kommentar}` : ''}` }));
@@ -215,7 +212,7 @@ export class Maklare {
     rita(false); return k;
   }
   ritaLista() {
-    const f = $('mfilter').value, passar = p => f === 'alla' || (f === 'vantar' ? !p.svar.length && p.fran !== 'Dan' : f === 'dan' ? p.fran === 'Dan' : sist(p)?.val === f);
+    const f = $('mfilter').value, passar = p => f === 'alla' || (f === 'vantar' ? !p.svar.length && !avSpelare(p) : f === 'dan' ? avSpelare(p) : sist(p)?.val === f);
     const v = this.poster.filter(passar).reverse();
     $('mkort').replaceChildren(...(v.length ? v.map(p => this.kort(p)) : [el('p', { className: 'svag', textContent: 'Inget här än.' })]));
   }

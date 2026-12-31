@@ -50,7 +50,7 @@ export class Kropp {
 
 export class Jag {
   constructor({ scen, kamera, duk, varld, spelare, jag }) {
-    Object.assign(this, { scen, kamera, duk, varld, spelare, namn: jag.namn, gast: jag.gast, utseende: jag.figur, tredje: false, redigerar: false, sida: 0.5 });
+    Object.assign(this, { scen, kamera, duk, varld, spelare, namn: jag.namn, gast: jag.gast, bygg: jag.bygg, utseende: jag.figur, tredje: false, redigerar: false, sida: 0.5 });
     this.kropp = new Kropp(scen, varld, this.utseende); this.strale = new THREE.Raycaster();
     $('jagstang').onclick = () => this.redigera(false);
     $('jagvy').onclick = () => { this.huvud = !this.huvud; this.rita(); };
@@ -60,7 +60,7 @@ export class Jag {
   redigera(pa) {
     if (this.redigerar === pa) return;
     this.redigerar = this.spelare.fryst = pa; this.huvud = this.spelare.flyger; this.sida = 0.5; $('jag').hidden = !pa; document.body.classList.toggle('jag', pa); this.spelare.tangent.clear();
-    if (pa) { document.exitPointerLock?.(); this.rita(); }
+    if (pa) { document.exitPointerLock?.(); this.rita(); $('jagstatus').textContent = ''; }
   }
   satt(k, v) {
     const u = structuredClone(this.utseende);

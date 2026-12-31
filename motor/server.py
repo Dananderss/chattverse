@@ -1,6 +1,6 @@
 """Verse-motorns lokala server. Starta med starta.bat eller: python server.py
 
-Servern nås bara från den här datorn. Bara Pythons standardbibliotek används.
+Servern nås bara från den här datorn. Slår man på gästlänken startar en egen server för gästen, se gast.py. Bara Pythons standardbibliotek används.
   varld.json   världen, en rad per objekt. Går att ändra för hand medan motorn är igång.
   texturer/    bilder som ritas i motorn
   ../privat/dialoger/*.txt         en textfil per dialog. Finns bara lokalt, aldrig i Git.
@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import gast
 import medhjalpare
 
 HAR = Path(__file__).resolve().parent
@@ -38,6 +39,7 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
         ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".glb": "model/gltf-binary"}
 OPPNA = {"index.html", "stil.css", "js", "lib", "texturer"}
 LAS = threading.Lock()
+GASTBOK = gast.Gastbok(PRIVAT / "gast.json", lambda: medhjalpare.vannen())
 
 
 def las_json(fil):
@@ -162,6 +164,7 @@ def exempel():
 class Svar(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     vem = "Dan"
+    gast = False
 
     def log_message(self, *_):
         pass
@@ -175,6 +178,9 @@ class Svar(BaseHTTPRequestHandler):
         if not ok:
             self.skicka(403, {"fel": "Otillåten adress"})
         return ok
+
+    def far(self, vag):
+        return True
 
     def skicka(self, kod, data):
         kropp = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -213,11 +219,13 @@ class Svar(BaseHTTPRequestHandler):
         if not self.tillaten():
             return
         vag = unquote(urlsplit(self.path).path)
+        if not self.far(vag):
+            return
         try:
             if vag == "/api/varld":
                 self.skicka(200, las_json(VARLD))
             elif vag == "/api/rev":
-                self.skicka(200, {"varld": str(VARLD.stat().st_mtime_ns), "dialoger": str(
+                self.skicka(200, {"gast": gast.server is not None, "varld": str(VARLD.stat().st_mtime_ns), "dialoger": str(
                     [(f.name, f.stat().st_mtime_ns) for f in sorted(DIALOGER.glob("*.txt"))]), "texturer": {
                     f.stem: str(f.stat().st_mtime_ns) for f in sorted(TEXTURER.glob("*.png"))}})
             elif vag == "/api/exempel":
@@ -226,12 +234,17 @@ class Svar(BaseHTTPRequestHandler):
                     k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
                     for k, v in e["media"].items()}})
             elif vag == "/api/jag":
-                self.skicka(200, {"namn": self.vem, "gast": False, "figur": las_spelare().get(self.vem, {})})
+                self.skicka(200, {"namn": self.vem, "gast": self.gast, "bygg": not self.gast or gast.bygg, "figur": las_spelare().get(self.vem, {})})
             elif vag.startswith("/api/versioner/"):
                 self.skicka(200, versioner(vag[15:]))
             elif vag == "/api/medhjalpare":
-                self.skicka(200, {"status": medhjalpare.status, "poster": medhjalpare.las_poster(),
-                                  "minne": medhjalpare.las_minne(), "samtal": medhjalpare.las_samtal()})
+                self.skicka(200, {"status": medhjalpare.status, "poster": [
+                    p for p in medhjalpare.las_poster() if not self.gast or p["fran"] == self.vem],
+                    "minne": medhjalpare.las_minne(self.vem), "samtal": medhjalpare.las_samtal(vem=self.vem)})
+            elif vag.startswith("/api/avsnitt/"):
+                self.skicka(200, medhjalpare.avsnitt(int(vag[13:])))
+            elif vag == "/api/gast":
+                self.skicka(200, gastlage())
             elif vag.startswith(("/media/chatt/", "/media/bilder/")):
                 mapp, namn = vag.split("/", 3)[2:]
                 fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER}[mapp] / Path(namn).name
@@ -259,7 +272,13 @@ class Svar(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.tillaten():
             return
-        kropp = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        langd = int(self.headers.get("Content-Length", 0))
+        if self.gast and langd > gast.STORST:
+            self.close_connection = True
+            return self.skicka(413, {"fel": "För stort"})
+        kropp = self.rfile.read(langd)
+        if not self.far(self.path):
+            return
         try:
             data = json.loads(kropp)
             if self.path == "/api/andra":
@@ -271,22 +290,105 @@ class Svar(BaseHTTPRequestHandler):
             elif self.path == "/api/figur":
                 self.skicka(200, spara_figur(self.vem, data["figur"]))
             elif self.path == "/api/fraga":
-                self.skicka(200, medhjalpare.fraga(data))
+                self.skicka(200, medhjalpare.fraga(data, self.vem))
+            elif self.path == "/api/sok":
+                self.skicka(200, medhjalpare.arkiv(str(data.get("text", "")), data.get("typ"), int(data.get("fran", 0))))
+            elif self.path == "/api/narvaro":
+                self.skicka(200, gast.narvaro(self.vem, data, las_spelare()))
+            elif self.path == "/api/gast":
+                self.skicka(200, andra_gast(data))
             elif self.path == "/api/svar":
-                self.skicka(200, medhjalpare.svara(data["id"], data["val"], data.get("kommentar", "")))
+                self.skicka(200, medhjalpare.svara(
+                    data["id"], data["val"], data.get("kommentar", ""), self.vem if self.gast else None))
             elif self.path == "/api/minne":
-                self.skicka(200, medhjalpare.spara_minne(str(data["text"]), data["fore"]))
+                self.skicka(200, medhjalpare.spara_minne(str(data["text"]), data["fore"], self.vem))
             elif self.path == "/api/glom":
-                medhjalpare.glom(lambda rad: rad == data["rad"])
+                medhjalpare.glom(lambda rad: rad == data["rad"], self.vem)
                 self.skicka(200, {"ok": True})
             elif self.path == "/api/till-claude":
-                self.skicka(200, medhjalpare.till_claude(data["text"], data.get("bild"), data.get("lage")))
+                self.skicka(200, medhjalpare.till_claude(
+                    str(data["text"]), None if self.gast else data.get("bild"), data.get("lage"), self.vem))
             else:
                 self.skicka(404, {"fel": "Finns inte"})
         except json.JSONDecodeError as fel:
             self.skicka(500, {"fel": f"JSON-fel på rad {fel.lineno}: {fel.msg}"})
         except (ValueError, KeyError, TypeError) as fel:
             self.skicka(400, {"fel": str(fel)})
+
+
+class Gastsvar(Svar):
+    """Gästens server. Kräver nyckeln ur länken och släpper bara fram det som gast.py räknar upp."""
+    gast = True
+
+    @property
+    def vem(self):
+        return GASTBOK.las()["namn"]
+
+    def sida(self, kod, text, huvud=()):
+        kropp = f"<!doctype html><html lang=sv><meta charset=utf-8><title>Chattverse</title><p>{text}</p></html>".encode()
+        self.send_response(kod)
+        for k, v in (("Content-Type", MIME[".html"]), ("Content-Length", str(len(kropp))), ("Cache-Control", "no-store"),
+                     ("Referrer-Policy", "no-referrer"), *huvud):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(kropp)
+
+    def tillaten(self):
+        if gast.server is None:
+            self.close_connection = True
+            self.skicka(403, {"fel": "Dan har stängt gästlänken"})
+            return False
+        if self.headers.get("Host") != gast.adress or self.headers.get("Origin") not in (None, f"http://{gast.adress}"):
+            self.skicka(403, {"fel": "Otillåten adress"})
+            return False
+        nyckel = GASTBOK.las()["nyckel"]
+        if self.command == "GET" and self.path.startswith("/g/"):
+            if gast.ratt_nyckel(self.path[3:], nyckel):
+                self.sida(302, "Välkommen", [("Location", "/"), ("Set-Cookie", f"verse_gast={nyckel}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000")])
+            else:
+                self.sida(403, "Länken gäller inte längre. Be Dan om en ny.")
+            return False
+        if not gast.ratt_nyckel(gast.kakan(self.headers.get("Cookie")), nyckel):
+            self.close_connection = True
+            if self.path.startswith("/api/"):
+                self.skicka(403, {"fel": "Länken gäller inte längre. Be Dan om en ny."})
+            else:
+                self.sida(403, "Du behöver länken från Dan för att komma in.")
+            return False
+        return True
+
+    def far(self, vag):
+        if gast.far(self.command, vag):
+            return True
+        self.skicka(403, {"fel": "Det här får bara Dan göra"})
+        return False
+
+
+def gastlage():
+    d = GASTBOK.las()
+    pa = gast.server is not None
+    return {"pa": pa, "bygg": gast.bygg, "namn": d["namn"], "inne": gast.inne(d["namn"]),
+            "lank": f"http://{gast.adress}/g/{d['nyckel']}" if pa else None,
+            "samtal": medhjalpare.las_samtal(30, d["namn"])}
+
+
+def andra_gast(data):
+    if "namn" in data:
+        namn = " ".join(str(data["namn"]).split())[:30]
+        if not namn or namn.lower() in ("dan", "claude", "gemma", "mäklaren"):
+            raise ValueError("Välj ett annat namn")
+        GASTBOK.andra(namn=namn)
+    if data.get("nylank"):
+        GASTBOK.andra(nyckel=gast.secrets.token_urlsafe(24))
+    if data.get("pa") is True:
+        gast.satt_pa(Server, Gastsvar, int(os.environ.get("VERSE_GASTPORT", PORT + 1)))
+    elif data.get("pa") is False:
+        gast.stang_av()
+    if "bygg" in data and gast.server:
+        if data["bygg"] and not gast.bygg:   # så att allt går att ta tillbaka
+            shutil.copy2(VARLD, KOPIOR / f"varld-{time.strftime('%Y%m%d-%H%M%S')}.json")
+        gast.bygg = bool(data["bygg"])
+    return gastlage()
 
 
 class Server(ThreadingHTTPServer):
@@ -316,4 +418,5 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         pass
     finally:
+        gast.stang_av()
         medhjalpare.stang()

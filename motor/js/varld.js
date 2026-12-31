@@ -64,7 +64,7 @@ export class Varld {
       const rev = await hamta('/api/rev');
       for (const [namn, tid] of Object.entries(rev.texturer))
         if (this.rev.texturer[namn] !== tid) this.laddaOmTextur(namn, tid);
-      this.rev.texturer = rev.texturer;
+      this.rev.texturer = rev.texturer; this.rev.gast = rev.gast;
       if (rev.dialoger !== this.rev.dialoger) {
         this.dialogtext = (await hamta('/api/exempel')).dialoger; this.rev.dialoger = rev.dialoger; this.tolkaDialoger(); this.vidAndring();
       }
@@ -79,7 +79,7 @@ export class Varld {
       }
       if (this.fel) { this.fel = false; this.sagTill('Kontakt med servern igen'); }
     } catch (e) {
-      if (!this.fel) this.sagTill(e.fransServern ? `varld.json går inte att läsa: ${e.message}` : 'Ingen kontakt med servern', 6000);
+      if (!this.fel) this.sagTill(e.fransServern ? (this.gast ? e.message : `varld.json går inte att läsa: ${e.message}`) : 'Ingen kontakt med servern', 6000);
       this.fel = true;
     }
   }

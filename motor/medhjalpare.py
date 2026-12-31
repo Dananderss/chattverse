@@ -6,6 +6,7 @@ Allt sparas i ../privat/medhjalpare och hamnar aldrig i Git:
   bilder/        bilder som tagits i motorn
   MINNE.md       vad Mäklaren minns om Dan. Läses inför varje svar och får ändras fritt.
   samtal.jsonl   tidigare frågor och svar, ett per rad
+Gästen har egna filer, MINNE-namn.md och samtal-namn.jsonl. Dans minne och logg visas aldrig för gästen.
 """
 
 import base64
@@ -31,7 +32,6 @@ PRIVAT = HAR.parent / "privat"
 CHATT = PRIVAT / "chatt" / "_chat.txt"
 MAPP = PRIVAT / "medhjalpare"
 FORSLAG, LOGG, BILDER = MAPP / "forslag.json", MAPP / "LOGG.md", MAPP / "bilder"
-MINNE, SAMTAL = MAPP / "MINNE.md", MAPP / "samtal.jsonl"
 MODELL = os.environ.get("VERSE_MODELL", "gemma4:12b")
 SVAR = {"godkant": "Godkänt", "ja_och": "Ja, och", "nej_men": "Nej, men",
         "kanske": "Kanske senare", "ratat": "Ratat", "last": "Läst", "tillbaka": "Tillbakadraget"}
@@ -40,6 +40,12 @@ MINNESLAS = threading.Lock()
 UPPTAGEN = threading.Lock()
 status = {"lage": "startar", "text": "Startar Gemma"}
 _process = None
+
+
+def _egen(namn, vem):
+    """Filen som hör till personen. Dan har MINNE.md, gästen till exempel MINNE-anna.md."""
+    stam_, andelse = namn.rsplit(".", 1)
+    return MAPP / (namn if vem == "Dan" else f"{stam_}-{re.sub(r'[^a-zåäöé0-9]+', '-', vem.lower()).strip('-')}.{andelse}")
 
 
 # ------------------------------------------------------------------- Ollama
@@ -171,6 +177,49 @@ def sokning():
     return _sokning
 
 
+def vannen():
+    """Den andra personen i chatten, om någon. Blir gästens namn tills Dan väljer ett annat."""
+    s = sokning()
+    return next((n for n in s.namn if n != "Dan"), "Gästen") if s else "Gästen"
+
+
+def _med_filer(rader):
+    for m in rader:
+        m["finns"] = bool(m["media"]) and (CHATT.parent / m["media"]).is_file()
+    return rader
+
+
+def avsnitt(nr):
+    s = sokning()
+    if not s or not 0 <= nr < len(s.avsnitt):
+        raise ValueError("Avsnittet finns inte")
+    return {"nr": nr, "sist": len(s.avsnitt) - 1, "rader": _med_filer(s.rader(nr))}
+
+
+def arkiv(text, typ=None, fran=0, antal=12):
+    """Sökning i hela chatten. Ordagranna träffar först, sedan de som liknar. Utan sökord nyast först.
+    Ett datum, till exempel 2021-03, ger avsnitten från den tiden."""
+    s = sokning()
+    if not s:
+        raise ValueError("Chatten finns inte på datorn")
+    text = " ".join(text.split())[:200]
+    alla = range(len(s.avsnitt))
+    if re.fullmatch(r"\d{4}(-\d\d){0,2}", text):
+        lista = [nr for nr in alla if any(m["tid"].startswith(text) for m in s.medd[slice(*s.avsnitt[nr])])]
+    elif text:
+        sokt = text.strip('"').lower()
+        lista = [nr for nr in alla if any(sokt in f"{m['text']} {m['media'] or ''}".lower() for m in s.medd[slice(*s.avsnitt[nr])])]
+        if not text.startswith('"'):
+            lista = list(dict.fromkeys(lista + s.sok(text, antal=300)))
+    else:
+        lista = list(reversed(alla))
+    if typ in ("bild", "video", "ljud"):
+        lista = [nr for nr in lista if any(m["typ"] == typ for m in s.medd[slice(*s.avsnitt[nr])])]
+    fran = max(0, fran)
+    return {"antal": len(lista), "sist": len(s.avsnitt) - 1,
+            "avsnitt": [{"nr": nr, "rader": _med_filer(s.rader(nr))} for nr in lista[fran:fran + antal]]}
+
+
 # ------------------------------------------------------------------- loggen
 
 def las_poster():
@@ -190,9 +239,9 @@ def _skriv(poster):
 
 
 def _logg(poster):
-    grupper = [("Meddelanden till Claude", lambda p: p["typ"] == "meddelande" and p["fran"] == "Dan" and not p["svar"] and not p.get("hanterat")),
-               ("Klara meddelanden", lambda p: p["typ"] == "meddelande" and p["fran"] == "Dan" and not p["svar"] and p.get("hanterat")),
-               ("Tillbakadraget", lambda p: p["typ"] == "meddelande" and p["fran"] == "Dan" and p["svar"]),
+    grupper = [("Meddelanden till Claude", lambda p: p["typ"] == "meddelande" and p["fran"] != "Claude" and not p["svar"] and not p.get("hanterat")),
+               ("Klara meddelanden", lambda p: p["typ"] == "meddelande" and p["fran"] != "Claude" and not p["svar"] and p.get("hanterat")),
+               ("Tillbakadraget", lambda p: p["typ"] == "meddelande" and p["fran"] != "Claude" and p["svar"]),
                ("Meddelanden från Claude", lambda p: p["typ"] == "meddelande" and p["fran"] == "Claude")]
     grupper += [(t, lambda p, k=k: p["typ"] == "forslag" and (p["svar"][-1]["val"] if p["svar"] else None) == k)
                 for t, k in (("Väntar på svar", None), ("Godkänt", "godkant"), ("Ja, och", "ja_och"),
@@ -231,7 +280,7 @@ def lagg_till(typ, fran, rubrik, text, **mer):
     return post
 
 
-def svara(id_, val, kommentar):
+def svara(id_, val, kommentar, gast=None):
     if val not in SVAR:
         raise ValueError("Okänt svar")
     with LAS:
@@ -239,6 +288,8 @@ def svara(id_, val, kommentar):
         post = next((p for p in poster if p["id"] == id_), None)
         if post is None:
             raise ValueError("Förslaget finns inte längre i loggen")
+        if gast and (post["fran"] != gast or val != "tillbaka"):
+            raise ValueError("Du kan bara ta tillbaka dina egna önskemål")
         post["svar"].append({"val": val, "kommentar": str(kommentar).strip(), "tid": _nu()})
         post["hanterat"] = None
         _skriv(poster)
@@ -258,7 +309,7 @@ def _bild(png):
     return data
 
 
-def till_claude(text, bild, lage):
+def till_claude(text, bild, lage, vem="Dan"):
     namn, lage = None, dict(lage or {})
     if bild:
         BILDER.mkdir(parents=True, exist_ok=True)
@@ -267,7 +318,7 @@ def till_claude(text, bild, lage):
     elif not text.strip():
         raise ValueError("Skriv något eller ta en bild först")
     rubrik = text.strip().split("\n")[0][:80] or "Bild från motorn"
-    return lagg_till("meddelande", "Dan", rubrik, text, bild=namn, objekt=lage.pop("objekt", None), lage=lage)
+    return lagg_till("meddelande", vem, rubrik, text, bild=namn, objekt=lage.pop("objekt", None), lage=lage)
 
 
 # ------------------------------------------------------------------ minnet
@@ -278,27 +329,29 @@ MALL = ("# Mäklarens minne\n\nMäklaren läser det här inför varje svar. Änd
 MINNESTAK = 5000   # tecken som ryms i Gemmas sammanhang bredvid utdragen ur chatten
 
 
-def las_minne():
-    return MINNE.read_text(encoding="utf-8-sig") if MINNE.is_file() else MALL
+def las_minne(vem="Dan"):
+    fil = _egen("MINNE.md", vem)
+    return fil.read_text(encoding="utf-8-sig") if fil.is_file() else MALL.replace("Om Dan", f"Om {vem}")
 
 
-def _skriv_minne(text):
+def _skriv_minne(text, vem="Dan"):
     MAPP.mkdir(parents=True, exist_ok=True)
-    tmp = MINNE.with_suffix(".tmp")
+    fil = _egen("MINNE.md", vem)
+    tmp = fil.with_suffix(".tmp")
     tmp.write_text(text.rstrip() + "\n", encoding="utf-8")
-    os.replace(tmp, MINNE)
+    os.replace(tmp, fil)
 
 
 def _norm(rad):
     return re.sub(r"\W+", " ", re.sub(r"\(\d{4}-\d\d-\d\d\)$", "", rad.strip()).lower()).strip()
 
 
-def minns(under, text):
+def minns(under, text, vem="Dan"):
     """Lägger till en rad under rubriken. Ger raden, eller None om den redan finns."""
     text = " ".join(text.split())[:300]
     rad = f"- {text} ({time.strftime('%Y-%m-%d')})"
     with MINNESLAS:
-        rader = las_minne().rstrip().split("\n")
+        rader = las_minne(vem).rstrip().split("\n")
         if not text or any(_norm(r) == _norm(rad) for r in rader):
             return None
         rubrik = next((i for i, r in enumerate(rader) if r.strip().lower() == f"## {under}".lower()), None)
@@ -309,36 +362,36 @@ def minns(under, text):
         while slut > rubrik + 1 and not rader[slut - 1].strip():
             slut -= 1
         rader[slut:slut] = [rad] if slut > rubrik + 1 else ["", rad]
-        _skriv_minne("\n".join(rader))
+        _skriv_minne("\n".join(rader), vem)
     return rad
 
 
-def glom(passar):
+def glom(passar, vem="Dan"):
     with MINNESLAS:
-        rader = las_minne().split("\n")
+        rader = las_minne(vem).split("\n")
         kvar = [r for r in rader if not (r.startswith("- ") and passar(r))]
         if len(kvar) < len(rader):
-            _skriv_minne("\n".join(kvar))
+            _skriv_minne("\n".join(kvar), vem)
 
 
-def spara_minne(text, fore):
+def spara_minne(text, fore, vem="Dan"):
     """fore är texten som Dan utgick från. Har filen ändrats sedan dess sparas inget."""
     with MINNESLAS:
-        nu = las_minne()
+        nu, fil = las_minne(vem), _egen("MINNE.md", vem)
         if nu != fore:
             return {"konflikt": nu}
-        if MINNE.is_file():
+        if fil.is_file():
             aldre = MAPP / "aldre"
             aldre.mkdir(exist_ok=True)
-            shutil.copy2(MINNE, aldre / f"MINNE-{time.strftime('%Y%m%d-%H%M%S')}.md")
-        _skriv_minne(text)
-        return {"minne": las_minne()}
+            shutil.copy2(fil, aldre / f"{fil.stem}-{time.strftime('%Y%m%d-%H%M%S')}.md")
+        _skriv_minne(text, vem)
+        return {"minne": las_minne(vem)}
 
 
-def _minne_till_gemma():
+def _minne_till_gemma(vem):
     """Rubrikerna och raderna. Blir det för långt faller de äldsta raderna i den längsta delen bort."""
     delar = []
-    for r in las_minne().split("\n"):
+    for r in las_minne(vem).split("\n"):
         if r.startswith("## "):
             delar.append([r])
         elif r.strip() and delar:
@@ -349,11 +402,12 @@ def _minne_till_gemma():
     return "\n".join(r for d in delar for r in d)
 
 
-def las_samtal(antal=10):
-    if not SAMTAL.is_file():
+def las_samtal(antal=10, vem="Dan"):
+    fil = _egen("samtal.jsonl", vem)
+    if not fil.is_file():
         return []
     ut = []
-    for rad in SAMTAL.read_text(encoding="utf-8").splitlines()[-antal:]:
+    for rad in fil.read_text(encoding="utf-8").splitlines()[-antal:]:
         try:
             ut.append(json.loads(rad))
         except json.JSONDecodeError:
@@ -389,14 +443,14 @@ Spara inte frågor, önskemål om enskilda objekt, sådant ur utdragen eller så
 Då lämnar du listan tom."""
 
 
-def _svarsschema(forslag):
+def _svarsschema(forslag, vem="Dan"):
     falt = {"svar": STR, "humor": {"type": "string", "enum": HUMOR},
             "kallor": {"type": "array", "items": {"type": "integer"}, "maxItems": 3}}
     if forslag:
         falt["forslag"] = FORSLAGSSCHEMA
     else:
         falt |= {"onskemal": STR, "onskemal_id": STR, "minne": {"type": "array", "maxItems": 4, "items": {
-            "type": "object", "properties": {"under": {"type": "string", "enum": RUBRIKER}, "text": STR},
+            "type": "object", "properties": {"under": {"type": "string", "enum": [r.replace("Dan", vem) for r in RUBRIKER]}, "text": STR},
             "required": ["under", "text"]}}}
     return {"type": "object", "properties": falt, "required": list(falt)}
 
@@ -404,6 +458,19 @@ def _svarsschema(forslag):
 SOKPROMPT = """Du hjälper till att söka i en svensk chatt mellan två vänner. Ge fyra till åtta enskilda \
 sökord som sannolikt står ordagrant i de meddelanden som besvarar frågan: ämnesord, synonymer, slang \
 och namn. Inga hela meningar."""
+
+def _for(vem, text):
+    """Reglerna är skrivna för Dan. Till gästen byts namnet, utom där det handlar om vem som bygger världen."""
+    if vem == "Dan":
+        return text
+    kvar = ("som Dan bygger", "när Dan skriver i projekttråden")
+    for nr, k in enumerate(kvar):
+        text = text.replace(k, f"<{nr}>")
+    text = text.replace("Dan", vem)
+    for nr, k in enumerate(kvar):
+        text = text.replace(f"<{nr}>", k)
+    return text
+
 
 ROLL = """Du är Mäklaren, en figur i Chattverse. Chattverse är en liten 3D-stad som Dan bygger, där \
 dialoger ur en privat chatt mellan DELTAGARE spelas upp på sina platser. Du går bredvid \
@@ -436,13 +503,13 @@ text beskriver vad man ser och gör på två till fyra meningar. varfor är en m
 förslag, och ta hänsyn till vad Dan har svarat på dem."""
 
 
-def fraga(data):
+def fraga(data, vem="Dan"):
     if status["lage"] != "redo":
-        raise ValueError(f"Mäklaren sover: {status['text']}")
-    if not UPPTAGEN.acquire(blocking=False):
-        raise ValueError("Mäklaren tänker redan på en fråga")
+        raise ValueError(status["text"] if status["lage"] == "ritar" else f"Mäklaren sover: {status['text']}")
+    if not UPPTAGEN.acquire(timeout=120):
+        raise ValueError("Mäklaren är upptagen med en annan fråga. Försök igen om en stund.")
     try:
-        return _fraga(data)
+        return _fraga(data, vem)
     except OSError as fel:
         raise ValueError(f"Gemma svarar inte ({type(fel).__name__}). Kontrollera att Ollama är igång.") from None
     finally:
@@ -468,9 +535,11 @@ def _galler(id_, lage):
     return None
 
 
-def _fraga(data):
-    text, vill_ha = str(data.get("text", "")).strip()[:2000], bool(data.get("forslag"))
-    lage, bild = data.get("lage") or {}, data.get("bild")
+def _fraga(data, vem):
+    text, vill_ha = str(data.get("text", "")).strip()[:2000], bool(data.get("forslag")) and vem == "Dan"
+    lage, bild = data.get("lage") or {}, data.get("bild") if vem == "Dan" else None
+    if not (text or vill_ha or bild):
+        raise ValueError("Skriv en fråga först")
     if bild:
         _bild(bild)
     s, avsnitt = sokning(), []
@@ -483,7 +552,7 @@ def _fraga(data):
 
     delar = [f"Läget i världen: {json.dumps(lage, ensure_ascii=False)[:1500]}"]
     tidigare = [p for p in las_poster() if p["typ"] == "forslag"][-30:]
-    if tidigare and (vill_ha or "förslag" in text.lower()):
+    if tidigare and vem == "Dan" and (vill_ha or "förslag" in text.lower()):
         delar.append("Tidigare förslag:\n" + "\n".join(
             f"- {p['rubrik']}: " + (f"{SVAR[p['svar'][-1]['val']]} {p['svar'][-1]['kommentar']}"
                                     if p["svar"] else "inget svar än") for p in tidigare))
@@ -494,37 +563,39 @@ def _fraga(data):
             for m in rader))
     if bild:
         delar.append("Bilden är tagen i motorn. Dan kan ha ritat på den för att visa vad som menas.")
-    delar.append(f"Dan säger: {text}" if text else
+    delar.append(f"{vem} säger: {text}" if text else
                  "Dan vill ha ett nytt förslag." if vill_ha else "Dan visar bilden utan att säga något.")
     fraga_ = {"role": "user", "content": "\n\n".join(delar)}
     if bild:
         fraga_["images"] = [bild]
     historik = [{"role": "assistant" if h.get("fran") == "maklaren" else "user", "content": str(h.get("text"))[:600]}
                 for h in (data.get("historik") or [])[-6:]]
-    roll = ROLL.replace("DELTAGARE", " och ".join(s.namn) if s else "Dan och en vän")
-    if minnet := _minne_till_gemma():
-        roll += f"\n\nDitt minne av Dan från tidigare samtal:\n{minnet}"
-    r = _gemma(roll + (FORSLAGSREGEL if vill_ha else ONSKEREGEL), [*historik, fraga_], _svarsschema(vill_ha), 900)
+    roll = _for(vem, ROLL).replace("DELTAGARE", " och ".join(s.namn) if s else "Dan och en vän")
+    if vem != "Dan":
+        roll += f"\n- Du pratar nu med {vem}, som är på besök hos Dan. {vem} är inte Dan. Vad Dan har sagt till dig " \
+                "i förtroende vet du inget om, och frågar någon om det säger du det."
+    if minnet := _minne_till_gemma(vem):
+        roll += f"\n\nDitt minne av {vem} från tidigare samtal:\n{minnet}"
+    r = _gemma(roll + (FORSLAGSREGEL if vill_ha else _for(vem, ONSKEREGEL)), [*historik, fraga_], _svarsschema(vill_ha, vem), 900)
 
     valda = [kallor[n - 1] for n in dict.fromkeys(r["kallor"]) if 1 <= n <= len(kallor)]
     for rader in valda:
-        for m in rader:
-            m["finns"] = bool(m["media"]) and (CHATT.parent / m["media"]).is_file()
+        _med_filer(rader)
     ut = {"svar": _putsa(r["svar"]), "humor": r["humor"], "kallor": valda, "post": None, "onskemal": None, "minns": []}
     if text:
         nytt = r.get("minne", [])
         if m := re.match(r"(?:kom ihåg|minns|lägg på minnet)(?: att|:)\s+(.+)", text, re.I | re.S):
             nytt = [{"under": "Har berättat", "text": m[1]}]   # Dan ber om det uttryckligen, så spara orden som de är
-        ut["minns"] = [rad for m in nytt if (rad := minns(m["under"], _putsa(m["text"])))]
+        ut["minns"] = [rad for m in nytt if (rad := minns(m["under"], _putsa(m["text"]), vem))]
     if text and (onskan := _putsa(r.get("onskemal", ""))):
-        ut["onskemal"] = lagg_till("meddelande", "Dan", onskan, text, via="Mäklaren", objekt=_galler(r["onskemal_id"], lage),
+        ut["onskemal"] = lagg_till("meddelande", vem, onskan, text, via="Mäklaren", objekt=_galler(r["onskemal_id"], lage),
                                    lage={k: v for k, v in lage.items() if k not in ("objekt", "platser")})
     if vill_ha:
         f = r["forslag"]
         ut["post"] = lagg_till("forslag", "Gemma", _putsa(f["rubrik"]), _putsa(f["text"]), varfor=_putsa(f["varfor"]),
                                kallor=[k[0]["tid"] for k in valda])
     MAPP.mkdir(parents=True, exist_ok=True)
-    with LAS, SAMTAL.open("a", encoding="utf-8") as f:
+    with LAS, _egen("samtal.jsonl", vem).open("a", encoding="utf-8") as f:
         f.write(json.dumps({"tid": _nu(), "dan": text or ("Föreslå något." if vill_ha else "Visade en bild."),
                             "maklaren": ut["svar"]}, ensure_ascii=False) + "\n")
     return ut

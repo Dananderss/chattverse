@@ -29,6 +29,10 @@ och F ändrar storlek.
 - Decimaltecknet på siffertangenterna flyger till det markerade.
 - C öppnar "Min figur", där du ändrar kroppen i spelläget och det flygande huvudet i byggläget. V visar dig bakifrån.
   Utseendet sparas i `../privat/spelare.json`.
+- L öppnar "Arkivet": sök på ord, "exakt fras" eller datum i hela chatten, med bilder, video och ljud.
+- "Gäst" i byggläget slår på en hemlig länk för en vän på samma nätverk. Den är av när motorn startar. Gästen kan
+  prata med Mäklaren och läsa arkivet, och bygga om du kryssar i det. Loggen och ditt minne syns inte för gästen.
+  `gast.py` räknar upp vad gästen når, allt annat nekas.
 - "Hitta objekt" är delat i kategorier. Kategorin väljs automatiskt men går att byta på varje objekt.
 - Mark och gator är låsta, så att man inte råkar ta tag i dem. Hitta dem i listan.
 - "Rita texturer" öppnar ett enkelt ritprogram. En sparad textur sätts på det markerade objektet.
