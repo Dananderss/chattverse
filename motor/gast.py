@@ -19,8 +19,8 @@ import time
 from http.cookies import CookieError, SimpleCookie
 
 FAR_LASA = re.compile(r"/|/(?:index\.html|stil\.css)|/(?:js|lib|texturer|objekt)/.+|/media/(?!bilder/).+|/privatobjekt/.+"
-                      r"|/ljud/.+|/api/(?:varld|rev|ljud|exempel|jag|medhjalpare|avsnitt/\d+)")
-FAR_SKICKA = {"/api/fraga", "/api/sok", "/api/figur", "/api/narvaro", "/api/minne", "/api/glom",
+                      r"|/ljud/.+|/api/(?:suggan|varld|rev|ljud|exempel|jag|medhjalpare|avsnitt/\d+)")
+FAR_SKICKA = {"/api/fraga", "/api/sok", "/api/figur", "/api/narvaro", "/api/suggan", "/api/minne", "/api/glom",
               "/api/till-claude", "/api/svar", "/api/byggsvar"}
 FAR_BYGGA = re.compile(r"/api/andra|/api/versioner/.+")
 STORST = 200_000   # tecken i en förfrågan från gästen
