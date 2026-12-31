@@ -126,6 +126,12 @@ kräver internet. En länk som `...&t=2030s` börjar där. Objektet blir privat,
 
 Ett hus kan ha en egen yta på insidan. Markera huset och välj färg, textur och golvlister under "Insidan". I `varld.json` heter det `"insida": {"farg": "#ffffff", "textur": "vit-puts", "list": "#efece4"}`. Utan `insida` ser väggarna likadana ut på båda sidor.
 
+## Kartan
+
+`/karta.html`, eller knappen Kartan i byggläget, är en karta i 2D där man ritar hur staden ska se ut. Den ändrar inget i
+världen. Allt sparas av sig självt i `../privat/karta/karta.json`, se `karta.py`. Bilden under kartan heter `flygbild.png`
+och ligger i samma mapp. Gästen kommer inte åt kartan.
+
 ## Under jord, våningar och hissar
 
 - **Rum under jord** är en sluten låda. Kryssa i vilka sidor som ska vara öppna. En öppen sida blir en öppning där den

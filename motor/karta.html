@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="sv" spellcheck="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chattverse, kartan</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="stil.css">
+<link rel="stylesheet" href="js/karta.css">
+</head>
+<body class="kartsida">
+<aside id="vanster">
+  <header><b>Kartan över staden</b></header>
+  <div id="verktyg"></div>
+  <p id="hjalp" class="svag"></p>
+  <fieldset><legend>Platser att ställa ut</legend>
+    <div id="lista"></div>
+    <form id="nyplats" class="rad"><input id="nynamn" placeholder="Egen plats" aria-label="Namn på en egen plats" maxlength="60"><button>Lägg till</button></form>
+  </fieldset>
+  <fieldset><legend>Visa</legend>
+    <label class="kryss"><input type="checkbox" id="vbild"> Flygbilden</label>
+    <label>Styrka <input type="range" id="vstyrka" min="0.1" max="1" step="0.05"></label>
+    <label class="kryss"><input type="checkbox" id="vunder" checked> Under jord</label>
+    <label class="kryss"><input type="checkbox" id="vnamn" checked> Namn <span class="svag">(* har en anteckning)</span></label>
+    <label class="kryss"><input type="checkbox" id="vnu"> Staden som den ser ut nu</label>
+  </fieldset>
+</aside>
+<main>
+  <svg id="karta" tabindex="0" aria-label="Karta"></svg>
+  <div id="skala"><span></span></div>
+  <div id="norr" aria-hidden="true">N<br>↑</div>
+  <div id="toast" role="status"></div>
+</main>
+<aside id="hoger">
+  <div class="rad verktyg"><button id="angra" title="Ctrl+Z">Ångra</button><button id="gorom" title="Ctrl+Shift+Z eller Ctrl+Y">Gör om</button><button id="allt">Visa allt</button></div>
+  <form id="falt"></form>
+  <div id="klarruta"><button id="klar">Klar för bygge</button><p id="klartext" class="svag" role="status"></p></div>
+  <p id="sparat" class="svag" role="status"></p>
+</aside>
+<script type="module" src="js/karta.js"></script>
+</body>
+</html>

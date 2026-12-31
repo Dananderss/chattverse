@@ -42,6 +42,7 @@ const arkiv = new Arkiv(), farBygga = () => !jag.gast || jag.bygg;
 const andra = new Andra({ scen, varld, spelare, jag, vidBygg: far => { if (far === jag.bygg) return; jag.bygg = far; $('tabrad').hidden = !far; sagTill(far ? 'Du får bygga nu. Tryck Tab.' : 'Bygget är stängt för gäster.', 5000); if (!far && spelare.flyger) byggLage(false); } });
 document.body.classList.toggle('gast', !!jag.gast); maklare.gast = varld.gast = jag.gast;
 if (jag.gast) { $('tabrad').hidden = !jag.bygg; $('gastnot').hidden = false; $('gastnot').textContent = `Välkommen, ${jag.namn}. Det du skriver till Mäklaren sparas på Dans dator, och Dan kan läsa det.`; } else new Gastruta(varld);
+$('kartknapp').hidden = !varld.rev.karta; $('kartknapp').onclick = () => open('/karta.html', 'karta');
 $('arkivknapp').onclick = () => arkiv.visa();
 const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn }); $('uppslagknapp').onclick = () => uppslag.visa(); $('uppslagsrad').hidden = !!jag.gast;
 maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };

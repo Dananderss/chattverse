@@ -22,6 +22,7 @@ from urllib.parse import unquote, urlsplit
 
 import comfy
 import gast
+import karta
 import medhjalpare
 import privatvarld
 import uppslag
@@ -41,7 +42,7 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
         ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
         ".webp": "image/webp", ".mp4": "video/mp4", ".opus": "audio/ogg", ".ogg": "audio/ogg",
         ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".glb": "model/gltf-binary"}
-OPPNA = {"index.html", "stil.css", "js", "lib", "texturer", "objekt"}
+OPPNA = {"index.html", "karta.html", "stil.css", "js", "lib", "texturer", "objekt"}
 LAS = threading.Lock()
 GASTBOK = gast.Gastbok(PRIVAT / "gast.json", lambda: medhjalpare.vannen())
 
@@ -194,7 +195,7 @@ class Svar(BaseHTTPRequestHandler):
             if vag == "/api/varld":
                 self.skicka(200, VARLDEN.las())
             elif vag == "/api/rev":
-                self.skicka(200, {"gast": gast.server is not None, "varld": VARLDEN.rev(), "dialoger": str(
+                self.skicka(200, {"karta": not self.gast, "gast": gast.server is not None, "varld": VARLDEN.rev(), "dialoger": str(
                     [(f.name, f.stat().st_mtime_ns) for f in sorted(DIALOGER.glob("*.txt"))]), "texturer": {
                     f.stem: str(f.stat().st_mtime_ns) for f in sorted(TEXTURER.glob("*.png"))}})
             elif vag == "/api/exempel":
@@ -215,6 +216,10 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.avsnitt(int(vag[13:])))
             elif vag == "/api/uppslag":
                 self.skicka(200, uppslag.alla())
+            elif vag == "/api/karta":
+                self.skicka(200, karta.las())
+            elif vag == "/api/karta/bild":
+                self.skicka_fil(karta.BILD)
             elif vag == "/api/gast":
                 self.skicka(200, gastlage())
             elif vag == "/api/skapat":
@@ -283,6 +288,8 @@ class Svar(BaseHTTPRequestHandler):
                             else uppslag.spara(data["post"], data.get("rev")))
             elif self.path == "/api/byggsvar" and self.gast:
                 self.skicka(200, byggsvar(str(data.get("val", "")), str(data.get("text", ""))))
+            elif self.path == "/api/karta":
+                self.skicka(200, karta.spara(data["karta"], data["rev"]))
             elif self.path == "/api/gast":
                 self.skicka(200, andra_gast(data))
             elif self.path == "/api/svar":
