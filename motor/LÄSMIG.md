@@ -184,6 +184,17 @@ Skärmar med video har ett vrede från 0 till 10. I byggläget ställer du in gr
 `varld.json`. När du går runt siktar du på vredet och drar med vänster musknapp eller
 rullar med mushjulet. Det gäller tills sidan laddas om.
 
+## Snabbhet
+
+Allt som står still ritas i några få buntar i stället för del för del (`js/samla.js`). Detaljerade modeller får enklare
+former på avstånd, som räknas fram när en modell laddas. Nya modeller från Blender behöver inget extra. Figurer, skärmar,
+hissar, skyltar och det du har markerat i byggläget ritas som vanligt.
+
+Dubbelklicka på `provstad.bat` för att mäta. Då öppnas en påhittad stad med 100 hus, som inte rör din värld. Stäng
+motorns vanliga flik först, tryck på "Mät" och vänta en halv minut. Resultatet visar motorn utan och med buntar.
+`python provstad.py 200` ger 200 hus, och `python provstad.py --varld` mäter en kopia av din egen värld. `?mat` efter
+motorns vanliga adress visar samma mätare.
+
 ## Filer
 
 - `varld.json`: hela världen, en rad per objekt. Den kan ändras för hand medan motorn är igång, och
@@ -193,6 +204,7 @@ rullar med mushjulet. Det gäller tills sidan laddas om.
 - `sakerhetskopior/`: världen kopieras hit vid varje start. Följer inte med till GitHub.
 - `../privat/dialoger/`: dialogerna. Följer inte med till GitHub.
 - `../privat/exempel/exempel.json`: vilka mediefiler skärmarna kan visa. Följer inte med till GitHub.
-- `server.py`: den lokala servern. `medhjalpare.py`: Mäklaren. `js/`: motorn. `lib/`: three.js 0.188 (MIT).
+- `server.py`: den lokala servern. `medhjalpare.py`: Mäklaren. `js/`: motorn. `lib/`: three.js 0.188 och
+  meshoptimizer 1.1 (båda MIT). `provstad.py`: staden att mäta i.
 
 `varld.json` är publik på GitHub. Skriv inget privat i namn på hus och skyltar.
