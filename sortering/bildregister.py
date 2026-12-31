@@ -91,7 +91,7 @@ def tolka(namn, syften):
 def laga(namn, syften):
     """Första provsidan tappade förslagets första bokstav, så "soteric" blir Esoteric igen."""
     hela = {s.lower() for s in syften}
-    return "_".join(next((s for s in syften if len(d) > 2 and d.lower() == s[1:].lower() and d.lower() not in hela), d) for d in namn.split("_"))
+    return "_".join(next((s for s in syften if len(d) > 1 and d.lower() == s[1:].lower() and d.lower() not in hela), d) for d in namn.split("_"))
 
 
 def ratta(text, filer, namn_nu=None, syften=()):
