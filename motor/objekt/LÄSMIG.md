@@ -7,6 +7,8 @@ och vad man krockar med. Ändra i skriptet och kör till exempel:
 blender --background --factory-startup --python bygg_objekt.py -- skrivbord tavla
 ```
 
+`../blender/skulpturer.py` bygger gargoyler, byster och masker på samma sätt.
+
 Med `--blend MAPP` sparas även `.blend`-filer att öppna i Blender, och med `--bilder MAPP` en bild av varje objekt.
 
 `../js/modell.js` läser filerna. Materialet `Farg` följer objektets färg, textur och reglage. `Bild`, `Bild 1` och

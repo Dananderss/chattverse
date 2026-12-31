@@ -243,6 +243,9 @@
     "lager-ljus-4": {"typ": "armatur", "namn": "Lysrör", "pos": [60, 5.0, 138.5], "rot": 0, "storlek": [3, 2.05, 0.35], "farg": "#2b2d31", "kategori": "Ljuskällor"},
     "lager-ljus-5": {"typ": "armatur", "namn": "Lysrör", "pos": [54, 5.0, 146], "rot": 0, "storlek": [3, 2.05, 0.35], "farg": "#2b2d31", "kategori": "Ljuskällor"},
     "lager-ljus-6": {"typ": "armatur", "namn": "Lysrör", "pos": [54, 5.0, 138.5], "rot": 0, "storlek": [3, 2.05, 0.35], "farg": "#2b2d31", "kategori": "Ljuskällor"},
-    "roswell-monter": {"typ": "modell", "modell": "roswell-monter", "namn": "Roswell-monter", "pos": [64, 0.16, 140.5], "rot": -180, "storlek": [1.3, 1.675, 0.8], "farg": "#3a2c26", "kategori": "Museum"}
+    "roswell-monter": {"typ": "modell", "modell": "roswell-monter", "namn": "Roswell-monter", "pos": [64, 0.16, 140.5], "rot": -180, "storlek": [1.3, 1.675, 0.8], "farg": "#3a2c26", "kategori": "Museum"},
+    "gargoyle": {"typ": "modell", "modell": "gargoyle", "namn": "Gargoyle med vingar", "pos": [51.7, 0.16, 140.5], "rot": 165, "storlek": [2.049, 1.637, 1.238], "farg": "#8d8a82", "kategori": "Skulpturer"},
+    "byst": {"typ": "modell", "modell": "byst", "namn": "Byst av en påhittad ädling", "pos": [52.4, 0.16, 136.8], "rot": 155, "storlek": [0.638, 1.868, 0.705], "farg": "#8d8a82", "kategori": "Skulpturer"},
+    "grimas": {"typ": "modell", "modell": "grimas", "namn": "Grimas till en vägg", "pos": [60, 4.46, 150.45], "rot": -180, "storlek": [1.198, 1.297, 0.562], "farg": "#8d8a82", "kategori": "Skulpturer"}
   }
 }

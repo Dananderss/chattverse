@@ -825,7 +825,7 @@ def huvud():
     katalog = json.loads(fil.read_text(encoding="utf-8")) if fil.is_file() else {}
     for namn in arg or ALLA:
         katalog[namn] = bygg(namn, val.get("--bilder"), val.get("--blend"))
-    rader = ",\n".join(f"  {json.dumps(k)}: {json.dumps(katalog[k], ensure_ascii=False)}" for k in ALLA if k in katalog)
+    rader = ",\n".join(f"  {json.dumps(k)}: {json.dumps(katalog[k], ensure_ascii=False)}" for k in katalog)
     fil.write_text("{\n" + rader + "\n}\n", encoding="utf-8")
 
 
