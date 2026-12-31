@@ -155,12 +155,23 @@ class Prov(unittest.TestCase):
         self.assertEqual(self.dan("/api/varld"), fore)
 
     def test_bygga_andra_och_angra(self):
-        self.assertEqual(self.bygg("block-9", None, BORD), (200, {"konflikter": [], "privata": []}))
-        flyttat = {**BORD, "pos": [4, 0, 4]}
+        self.assertEqual(self.bygg("block-9", None, BORD), (200, {"konflikter": [], "privata": [{"id": "block-9", "nu": {**BORD, "privat": True}}]}))
+        flyttat = {**BORD, "pos": [4, 0, 4], "privat": True}
         self.assertEqual(self.bygg("block-9", BORD, flyttat)[0], 200)
         self.assertEqual(self.dan("/api/varld")[1]["objekt"]["block-9"], flyttat)
         self.assertEqual(self.dan("/api/gast", {"angra": "block-9"})[0], 200)
         self.assertNotIn("block-9", self.dan("/api/varld")[1]["objekt"])
+
+    def test_det_gasten_bygger_blir_aldrig_publikt(self):
+        publik = lambda: json.loads((self.r / "motor/varld.json").read_text(encoding="utf-8"))["objekt"]
+        self.bygg("skylt-1", None, {**BORD, "namn": "Ett citat ur chatten"})
+        self.bygg("skylt-1", {**BORD, "namn": "Ett citat ur chatten"}, {**BORD, "namn": "Ett annat citat", "privat": False})
+        self.assertEqual(self.dan("/api/varld")[1]["objekt"]["skylt-1"]["namn"], "Ett annat citat")
+        self.assertNotIn("skylt-1", publik())
+        self.assertEqual(self.bygg("bord", BORD, None)[0], 200)   # något publikt som gästen tar bort och ångrar är fortfarande publikt
+        self.assertNotIn("bord", publik())
+        self.assertEqual(self.bygg("bord", None, BORD)[0], 200)
+        self.assertEqual(publik()["bord"], BORD)
 
     def test_gasten_kan_inte_ljuga_om_hur_det_var(self):
         """Annars skulle Dans "Ångra" bygga det som gästen påstår fanns där."""

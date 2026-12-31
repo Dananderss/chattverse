@@ -147,6 +147,12 @@ def byggt(fil, hela=False):
     return ut if hela else [{k: b[k] for k in ("id", "namn", "gjort", "vem", "tid")} for b in ut]
 
 
+def togs_bort(fil, id_):
+    """Objektet som det var när gästen senast tog bort det, annars None."""
+    a = next((r for r in reversed(_rader(fil)) if r["id"] == id_), None)
+    return a["fore"] if a and a["efter"] is None else None
+
+
 def stryk(fil, id_):
     """Glömmer ändringarna av objekten som har ångrats."""
     with LAS:
