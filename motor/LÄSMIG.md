@@ -119,6 +119,13 @@ Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att
 till var för sig, och `/?uppslag=<id>` öppnar uppslaget inne i spelet. Länkarna fungerar bara på den egna datorn, så länge
 motorn eller kartans server är igång (`js/karaktarer.js`, `lankar.py`). Gäster når dem inte.
 
+`/todo/` är en lista med saker att göra, med plats för kryss och svar. Punkterna står i `privat/planering/todo.json` och svaren i
+`todo-svar.json` bredvid. Knapparna som öppnar filer på datorn styrs av den fasta listan i `todo.py`. `/?ga=<modell eller namn>`
+ställer spelaren framför en figur eller ett hus.
+
+`/croppa/` beskär bilder till bildspelen. Kopiorna, albumen och vad som är färdigt ligger i `privat/beskuret`, och originalen rörs
+aldrig. `/api/bildspel` ger de färdiga bilderna i varje album.
+
 ## Storprintern och papper att läsa
 
 Ett objekt med fältet `apparat: "storprinter"` skriver ut slumpade bilder (E), och utskriften kan sättas upp som poster (T).

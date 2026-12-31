@@ -109,4 +109,5 @@ window.verse = { vikkarta, suggan, lappar, jag, andra, arkiv, uppslag, hissar, T
 window.verse.pek?.knapp('Karta', () => vikkarta.vaxla());
 const fraga = new URLSearchParams(location.search);
 if (fraga.get('uppslag') && !jag.gast) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
+if (fraga.get('ga')) sagTill(karaktarer.gaTill(fraga.get('ga')) ? 'Du står framför det du letade efter. Klicka på Gå in.' : `Hittar inte ${fraga.get('ga')} i den här världen.`, 8000);
 if (fraga.has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar

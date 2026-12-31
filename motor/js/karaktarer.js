@@ -126,13 +126,19 @@ export class Karaktarer {
     const form = el('form', { className: 'figurform' }); this.bygg.falt(this.varld.objekt[id], id, form, ['Figur', 'Liv']);
     plats.replaceChildren(el('h4', { textContent: 'Figuren' }), ...(f.i.length > 1 ? [el('p', { className: 'svag', textContent: `Finns på ${f.i.length} ställen. Här ändras den första.` })] : []), ...(this.varld.data.forhandsvisning ? [el('p', { className: 'svag', textContent: 'I förhandsvisningen glöms ändringar av figuren när den stängs. Lore och kommentarer sparas på riktigt.' })] : []), form);
   }
-  hallen(id) {   // ställer spelaren en bit framför figuren, där det finns golv
-    const s = this.liv.alla.get(id), g = this.varld.grupper.get(id), o = this.varld.objekt[id], p = g.position, m = this.liv.marken, y = s?.y ?? o.pos[1]; this.vidGa?.(); m.fraga();
-    for (const a of [3, 2, 4.5]) for (let i = 0; i < 12; i++) {
+  hallen(id, gaIn = true) {   // ställer spelaren en bit framför figuren, där det finns golv
+    const s = this.liv.alla.get(id), g = this.varld.grupper.get(id), o = this.varld.objekt[id], p = g.position, m = this.liv.marken, y = s?.y ?? o.pos[1]; if (gaIn) this.vidGa?.(); m.fraga();
+    const stor = Math.max(o.storlek[0], o.storlek[2]) > 4 ? o.storlek[2] / 2 : 0;   // framför fasaden på ett hus
+    for (const a of [3, 2, 4.5].map(a => a + stor)) for (let i = 0; i < 12; i++) {
       const v = g.rotation.y + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI / 6, x = p.x + Math.sin(v) * a, z = p.z + Math.cos(v) * a, r = m.ruta(Math.round(o.pos[1] * 10) / 10, x, z);
       if (r) return this.spelare.stallTill([x, r.y, z], v * 180 / Math.PI);
     }
     this.spelare.stallTill([p.x + Math.sin(g.rotation.y) * 2, y, p.z + Math.cos(g.rotation.y) * 2], g.rotation.y * 180 / Math.PI);
+  }
+  // Från en länk: ?ga=<modell, namn eller id>. Ger false om det inte finns i världen.
+  gaTill(vad) {
+    const s = vad.toLowerCase(), alla = Object.entries(this.varld.objekt), [id] = alla.find(([id, o]) => id === vad || o.modell === s) ?? alla.find(([, o]) => o.namn.toLowerCase() === s) ?? alla.find(([, o]) => o.namn.toLowerCase().includes(s)) ?? [];
+    if (id) this.hallen(id, false); return !!id;
   }
   stallUt(f) {
     this.ruta.close(); this.vidBygg?.(); const m = this.varld.modeller, k = m.katalog[f.modell];
