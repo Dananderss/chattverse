@@ -326,6 +326,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, karta.spara(data["karta"], data["rev"]))
             elif self.path == "/api/vader":   # bara Dan, se FAR_SKICKA i gast.py
                 self.skicka(200, vader.spara(data["val"]))
+            elif self.path == "/api/klocka":
+                self.skicka(200, vader.stall(data["tid"], data.get("stopp")))
             elif self.path == "/api/gast":
                 self.skicka(200, andra_gast(data))
             elif self.path == "/api/svar":

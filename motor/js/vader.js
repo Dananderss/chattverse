@@ -1,7 +1,7 @@
 // Vädret: moln, regn, dimma och blåst ovanpå himlen i himmel.js. Ljuden ligger i stadsljud.js.
 //
 // Vädret är samma för alla. Det räknas ut ur serverns klocka, så ingen behöver skicka något till de andra, och det som Dan
-// väljer i byggläget sparas på servern (vader.py) och följer med i /api/rev. Volym och av/på gäller bara den egna datorn.
+// väljer i byggläget sparas på servern (vader.py) och följer med i /api/rev. Dygnets klocka går till på samma sätt. Volym och av/på gäller bara den egna datorn.
 //
 // Regnet kostar nästan inget på processorn: dropparna räknas ut på grafikkortet. En liten höjdkarta runt spelaren säger var
 // det finns tak, så att det inte regnar inomhus.
@@ -191,20 +191,37 @@ export class Vader {
     const val = this.valj = el('select', { ariaLabel: 'Väder', onchange: () => this.satt(val.value) }, el('option', { value: 'auto', textContent: 'Växlar av sig självt' }), ...Object.entries(VADER).map(([k, v]) => el('option', { value: k, textContent: v.namn })));
     const volym = el('input', { type: 'range', min: 0, max: 10, step: 0.5, value: this.egna.volym, oninput: () => this.minns({ volym: +volym.value }) });
     const av = el('input', { type: 'checkbox', checked: this.egna.av, onchange: () => this.minns({ av: av.checked }) });
-    const ruta = el('details', { className: 'del', id: 'vaderval' }, el('summary', { textContent: 'Väder och stadsljud' }),
+    // Fälten ligger i samma ruta som klockan, så att de följer med vart panelen än flyttar den.
+    const ruta = el('div', { id: 'vaderval', style: 'display:flex;flex-direction:column;gap:7px;padding-top:7px' },
       el('label', { className: 'bara-dan', title: 'Gäller för alla som är inne' }, 'Väder ', val), el('label', {}, 'Ljudets volym ', volym), el('label', { className: 'kryss', title: 'Gäller bara den här datorn' }, av, ' Stäng av allt'));
-    const klockan = document.getElementById('tid')?.closest('details'); if (klockan) klockan.after(ruta); else document.getElementById('panel')?.append(ruta);
+    const klockan = document.getElementById('tid')?.closest('details'); if (!klockan) return document.getElementById('panel')?.append(ruta);
+    klockan.querySelector('summary').textContent = 'Klocka, väder och stadsljud'; klockan.append(ruta);
+    this.stoppruta = document.getElementById('tidstopp'); for (const x of [document.getElementById('tid'), this.stoppruta.closest('label')]) { x.classList.add('bara-dan'); x.title = 'Gäller för alla som är inne'; }
   }
   minns(nytt) { Object.assign(this.egna, nytt); try { localStorage.setItem('chattverse-vader', JSON.stringify(this.egna)); } catch { /* utan lagring gäller det tills sidan laddas om */ } }
   async satt(val) {
     this.eget = val;   // syns direkt här. Servern skickar det vidare till de andra.
-    try { this.varld.rev.vader = await hamta('/api/vader', { val }); this.eget = null; } catch { this.varld.sagTill('Vädret gick inte att spara, så det gäller bara här tills sidan laddas om.', 5000); }
+    try { this.varld.rev.vader = this.svar = await hamta('/api/vader', { val }); this.eget = null; } catch { this.varld.sagTill('Vädret gick inte att spara, så det gäller bara här tills sidan laddas om.', 5000); }
   }
+
+  // Ställer klockan för alla. Medan man drar i reglaget syns det direkt här, och det sparas när man har stannat.
+  stallKlockan(tid, stopp) {
+    const min = this.egenKlocka = { tid, vid: Date.now() / 1000 + this.skillnad, stopp }; clearTimeout(this.klocktid);
+    this.klocktid = setTimeout(async () => {
+      try { this.varld.rev.vader = this.svar = await hamta('/api/klocka', { tid: this.tiden(min), stopp }); if (this.egenKlocka === min) this.egenKlocka = null; }
+      catch { this.varld.sagTill('Klockan gick inte att spara, så den gäller bara här tills sidan laddas om.', 5000); }
+    }, 250);
+  }
+  tiden(k) { const { klockan = 12, dygn_minuter } = this.varld.data, sek = Date.now() / 1000 + this.skillnad; return ((k.tid ?? klockan) + (k.stopp ? 0 : (sek - k.vid) * 24 / ((dygn_minuter || 24) * 60)) + 24) % 24; }
 
   // ---------------------------------------------------------------- varje bild
   uppdatera(dt, igang) {
-    const rev = this.varld.rev.vader, s = this.spelare, himmel = this.himmel, u = this.u;
-    if (rev && rev !== this.rev) { this.skillnad = rev.nu - Date.now() / 1000; this.rev = rev; }
+    const s = this.spelare, himmel = this.himmel, u = this.u; let rev = this.varld.rev.vader;
+    if (rev && rev !== this.rev && rev.nu >= (this.svar?.nu ?? 0)) {   // ett svar som skickades före det senaste valet räknas inte
+      const d = rev.nu - Date.now() / 1000; if (!this.rev || Math.abs(d - this.skillnad) > 0.3) this.skillnad = d;
+      this.rev = rev; if (this.stoppruta && !this.egenKlocka) this.stoppruta.checked = !!rev.klocka?.stopp;
+    }
+    rev = this.rev; const klocka = this.egenKlocka ?? rev?.klocka; if (klocka && !himmel.stopp) himmel.tid = this.tiden(klocka);   // himmel.stopp fryser bara den egna, när man mäter
     const sek = Date.now() / 1000 + this.skillnad, val = this.eget ?? rev?.val ?? 'auto', auto = vaxlande(sek), mal = this.egna.av ? INGET : VADER[val] ?? auto;
     if (document.activeElement !== this.valj) this.valj.value = val;
     const text = `Växlar av sig självt (nu ${VADER[auto.val].namn.toLowerCase()})`; if (this.valj.options[0].textContent !== text) this.valj.options[0].textContent = text;
