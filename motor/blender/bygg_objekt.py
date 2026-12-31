@@ -805,6 +805,9 @@ def fota(objekt, fil, bredd):
     bpy.ops.render.render(write_still=True)
 
 
+ORIGO = {}   # namn: (x, y) i Blender, för objekt som inte ska ha sin origo i mitten
+
+
 def bygg(namn, bilder, blend):
     funk, titel, kategori, hinder = ALLA[namn]
     rensa()
@@ -834,6 +837,8 @@ def bygg(namn, bilder, blend):
     p = [v.co for o in ihop for v in o.data.vertices]
     lo, hi = [min(v[i] for v in p) for i in range(3)], [max(v[i] for v in p) for i in range(3)]
     flytt = Vector((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))   # mitt på golvet
+    if namn in ORIGO:                         # objekt som hör ihop delar punkt, eller en figur som ska vridas kring sin egen kropp
+        flytt.x, flytt.y = -ORIGO[namn][0], -ORIGO[namn][1]
     for o in ihop:
         o.data.transform(Matrix.Translation(flytt))
     storlek = [round(hi[0] - lo[0], 3), round(hi[2] - lo[2], 3), round(hi[1] - lo[1], 3)]
