@@ -244,7 +244,7 @@ export class Bygg {
     const o = { typ, namn: `${t.namn} ${id.split('-').pop()}`, pos: [runt(k.x + r.x), 0, runt(k.z + r.z)], rot: 0, storlek: [...t.storlek], farg: t.farg };
     if (mall) Object.assign(o, { modell: mall.modell, kategori: mall.kategori, ...(mall.privat && { privat: true }) });
     if (plats) o.pos = [...plats]; else o.pos[1] = avrunda(this.ytaUnder(o.pos[0], o.pos[2], k.y) ?? 0);
-    if (typ === 'rum' && o.pos[1] > -1) o.pos[1] = avrunda(o.pos[1] - o.storlek[1] - 0.4);   // taket hamnar under marken, och golvet där en ny nedgång slutar
+    if (typ === 'rum' && o.pos[1] > -o.storlek[1]) o.pos[1] = avrunda(Math.max(0, o.pos[1]) - o.storlek[1] - 0.4);   // taket hamnar under marken, och golvet där en ny nedgång slutar
     if (typ === 'armatur') {   // hängs i taket om det finns ett
       const tak = new THREE.Raycaster(new THREE.Vector3(o.pos[0], o.pos[1] + 1, o.pos[2]), new THREE.Vector3(0, 1, 0)).intersectObject(this.varld.rot, true)[0]?.point.y ?? o.pos[1] + 3.5;
       o.pos[1] = avrunda(tak - o.storlek[1]);
