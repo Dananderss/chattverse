@@ -482,6 +482,100 @@ def portal():
     bild(6, 0.9, (0, -0.77, 6.75), mat("Bild", "#4b4238", 0.8))
 
 
+def svep(punkter, m, n=14, steg=6):
+    """En kropp längs en kurva. punkter är [x, y, z, radie], kurvan går mjukt genom dem. Ger mittpunkterna."""
+    p = [Vector(q[:3]) for q in punkter]
+    r = [q[3] for q in punkter]
+    mitt, radier = [], []
+    for i in range(len(p) - 1):
+        a, b, c, d = p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, len(p) - 1)]
+        for k in range(steg):
+            t = k / steg
+            mitt.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+            radier.append(r[i] + (r[i + 1] - r[i]) * t)
+    mitt.append(p[-1])
+    radier.append(r[-1])
+    upp, snitt = Vector((0, 0, 1)), []
+    for i, (q, rad) in enumerate(zip(mitt, radier)):
+        fram = (mitt[min(i + 1, len(mitt) - 1)] - mitt[max(i - 1, 0)]).normalized()
+        upp = (upp - fram * upp.dot(fram)).normalized()   # följer med kurvan utan att vrida sig
+        sida = upp.cross(fram)   # så att ytan vänds utåt
+        snitt.append([tuple(q + rad * (math.cos(v) * sida + math.sin(v) * upp)) for v in (2 * math.pi * k / n for k in range(n))])
+    ringar(snitt, m)
+    return mitt
+
+
+def sjoormen():
+    """En fontän efter Axel Ebbes Sjöormen i Trelleborg: kroppen är bassängens kant och huvudet sprutar vatten."""
+    f = farg("#6d705a", 0.5)
+    f.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.35
+    vatten = mat("Vatten", "#4f8a94", 0.06, alpha=0.72)
+    strale = mat("Vattenstrale", "#dff3f7", 0.2, alpha=0.5)
+    P = []
+    for g in range(0, 401, 10):                              # bassängens kant, ett varv och lite till
+        v, t = math.radians(g), min(1, g / 40)
+        r = 5.25 - 0.65 * t * t * (3 - 2 * t)
+        tjock = 0.06 + 0.38 * min(1, g / 60)
+        P.append((r * math.cos(v), r * math.sin(v), 0.2 + 0.13 * math.sin(math.radians(g * 4.5)) ** 2, tjock))
+    for g, r, z in ((425, 3.9, 0.5), (450, 2.9, 0.62), (480, 2.05, 0.4), (510, 1.6, 0.35), (540, 1.5, 0.4), (580, 1.45, 0.42), (620, 1.4, 0.5), (660, 1.3, 0.62),
+                    (700, 1.15, 0.85), (740, 1.0, 1.12), (780, 0.88, 1.3), (820, 0.78, 1.42), (860, 0.66, 1.55), (900, 0.5, 1.75)):
+        v = math.radians(g)
+        P.append((r * math.cos(v), r * math.sin(v), z, 0.46 - 0.1 * max(0, g - 560) / 340))
+    P += [(-0.28, -0.12, 2.1, 0.33), (0.0, -0.02, 2.5, 0.3), (0.12, 0.05, 2.9, 0.27), (0.06, 0.0, 3.2, 0.25), (0.0, -0.06, 3.38, 0.26)]
+    mitt = svep(P, f)
+    # ryggens taggar, bara där ryggen vetter uppåt
+    for i in range(60, len(mitt) - 40, 5):
+        d = (mitt[i + 1] - mitt[i - 1]).normalized()
+        nat([(-0.2, -0.03, 0), (0.2, -0.03, 0), (0.2, 0.03, 0), (-0.2, 0.03, 0), (-0.17, 0, 0.17)],
+            [(3, 2, 1, 0), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], f, tuple(mitt[i] + Vector((0, 0, 0.37))), (0, 0, math.degrees(math.atan2(d.y, d.x))))
+    # huvudet: två käkar som gapar uppåt
+    bas = Vector((0, -0.06, 3.32))
+    for tecken, langd in ((1, 1.0), (-1, 0.82)):
+        lut = Matrix.Rotation(math.radians(tecken * 19), 3, "Y") @ Matrix.Rotation(math.radians(12), 3, "X")
+        snitt = []
+        for t, b_, h in ((0, 0.25, 0.15), (0.18, 0.3, 0.17), (0.4, 0.25, 0.13), (0.7, 0.17, 0.09), (0.92, 0.12, 0.07), (1, 0.05, 0.03)):
+            mitten = lut @ Vector((tecken * 0.08, 0, t * langd)) + bas
+            snitt.append([tuple(mitten + lut @ Vector((h * math.cos(v), b_ * math.sin(v), 0))) for v in (2 * math.pi * k / 12 for k in range(12))])
+        ringar(snitt, f)
+        for k in range(5):                                   # tänder längs käkarnas kanter
+            for sida in (-1, 1):
+                q = lut @ Vector((tecken * 0.035, sida * (0.17 - k * 0.02), 0.34 + k * 0.1) if langd == 1 else (tecken * 0.035, sida * (0.17 - k * 0.02), 0.28 + k * 0.085)) + bas
+                rund(0.022, 0.09, tuple(q), mat("Tander", "#c9c4a8", 0.5), (0, -tecken * 70, 0), 6, 0.003)
+    for sida in (-1, 1):
+        rund(0.05, 0.04, (0.2, sida * 0.24 - 0.09, 3.52), mat("Ogon", "#d9b24a", 0.3), (sida * 90, 0, 0), 12, 0.03)
+    # fenor som hänger som ett skynke från halsen ner mot kroppen
+    for sida in (-1, 1):
+        horn, ytor, rader, kol = [], [], 10, 12
+        for r in range(rader + 1):
+            t = r / rader
+            for k in range(kol + 1):
+                u = k / kol
+                bredd = 0.12 + 1.15 * t ** 1.3
+                veck = 0.13 * t * math.sin(u * 15)
+                horn.append((0.05 - 0.25 * t + veck, sida * (0.1 + u * bredd) - 0.05, 3.25 - 2.05 * t + 0.42 * u * u * t))
+        for r in range(rader):
+            for k in range(kol):
+                a = r * (kol + 1) + k
+                ytor.append((a, a + 1, a + kol + 2, a + kol + 1))
+        n = len(horn)
+        nat(horn + [(x - 0.03, y, z) for x, y, z in horn], ytor + [tuple(n + i for i in reversed(y)) for y in ytor], f, slat=True)
+    rund(4.65, 0.06, (0, 0, 0), mat("Bassangbotten", "#5c7274", 0.9), n=48)
+    rund(4.6, 0.02, (0, 0, 0.34), vatten, n=48)
+    slump = random.Random(9)
+    for i in range(9):                                       # strålarna går upp ur gapet och faller i bassängen
+        v = 2 * math.pi * i / 9 + slump.uniform(-0.2, 0.2)
+        ut, topp = slump.uniform(1.3, 3.1), slump.uniform(0.7, 1.2)
+        q = []
+        for k in range(9):
+            t = k / 8
+            # från gapet (z 3.9) upp till toppen och ner till ytan
+            s1 = t / 0.3 - 1
+            z = 3.9 + topp * (1 - s1 * s1) if t < 0.3 else 3.9 + topp - (3.55 + topp) * ((t - 0.3) / 0.7) ** 2
+            q.append((ut * t * math.cos(v), ut * t * math.sin(v) - 0.1, z, 0.012 + 0.014 * t))
+        svep(q, strale, 6, 2)
+        rund(0.11, 0.012, (q[-1][0], q[-1][1], 0.358), strale, n=12, r2=0.1)
+
+
 # hinder: None = hela lådan, [] = går att gå igenom, annars [bredd, höjd, djup, x, y, z] i motorns axlar
 ALLA = {
     "skrivbord": (skrivbord, "Skrivbord", "Möbler och inredning", None),
@@ -504,6 +598,9 @@ ALLA = {
     "kulle-med-hoghus": (kulle_med_hoghus, "Kulle med höghus", "Hus",
                          [[36, 2, 26, 0, 0, 0], [26, 2, 36, 0, 0, 0], [28, 5, 28, 0, 0, 0], [14, 26, 11, 0, 6.6, 0]]),
     "torn": (torn, "Torn", "Hus", [[9, 36, 9, 0, 0, 0]]),
+    "sjoormen": (sjoormen, "Sjöormen, fontän", "Torget",
+                 [[1.85, 0.72, 1.85, round(4.55 * math.cos(v), 2), 0, round(4.55 * math.sin(v), 2)] for v in (math.pi * i / 8 for i in range(16))]
+                 + [[3.6, 1.1, 3.6, 0, 0, 0], [1.6, 4.2, 1.6, 0, 0, 0]]),
     "portal": (portal, "Portal", "Hus", [[1.9, 7.7, 1.7, -4.1, 0, 0], [1.9, 7.7, 1.7, 4.1, 0, 0]]),
 }
 
