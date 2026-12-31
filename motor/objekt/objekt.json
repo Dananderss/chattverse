@@ -1,0 +1,20 @@
+{
+  "skrivbord": {"namn": "Skrivbord", "kategori": "Möbler och inredning", "storlek": [1.8, 0.75, 0.8], "farg": "#8a6446", "bilder": [], "hinder": null},
+  "kontorsstol": {"namn": "Kontorsstol", "kategori": "Möbler och inredning", "storlek": [0.602, 1.118, 0.612], "farg": "#2f8f57", "bilder": [], "hinder": null},
+  "dator": {"namn": "Dator med skärm", "kategori": "Föremål", "storlek": [0.55, 0.505, 0.651], "farg": "#dadada", "bilder": ["Bild"], "hinder": null},
+  "kassaapparat": {"namn": "Kassaapparat", "kategori": "Föremål", "storlek": [0.42, 0.478, 0.458], "farg": "#7d8b8f", "bilder": [], "hinder": null},
+  "miniraknare": {"namn": "Miniräknare", "kategori": "Föremål", "storlek": [0.2, 0.183, 0.274], "farg": "#d8d2c0", "bilder": [], "hinder": []},
+  "bokhylla": {"namn": "Bokhylla med pärmar", "kategori": "Möbler och inredning", "storlek": [2.0, 2.2, 0.36], "farg": "#8a6446", "bilder": [], "hinder": null},
+  "lp-bank": {"namn": "Bänk med LP-skivor", "kategori": "Möbler och inredning", "storlek": [2.4, 1.102, 0.688], "farg": "#8a6446", "bilder": [], "hinder": null},
+  "lp-rengorare": {"namn": "LP-rengörare", "kategori": "Föremål", "storlek": [0.51, 0.223, 0.36], "farg": "#2b2d31", "bilder": [], "hinder": []},
+  "tavla": {"namn": "Tavla", "kategori": "Möbler och inredning", "storlek": [1.0, 0.75, 0.035], "farg": "#6b4a2e", "bilder": ["Bild"], "hinder": []},
+  "fotokollage": {"namn": "Fotokollage", "kategori": "Möbler och inredning", "storlek": [1.4, 1.0, 0.035], "farg": "#22242a", "bilder": ["Bild 1", "Bild 2", "Bild 3", "Bild 4", "Bild 5", "Bild 6", "Bild 7", "Bild 8", "Bild 9", "Bild 10", "Bild 11", "Bild 12"], "hinder": []},
+  "sko-med-kaffe": {"namn": "Sko med kaffe i", "kategori": "Föremål", "storlek": [0.387, 0.115, 0.358], "farg": "#6b4327", "bilder": [], "hinder": []},
+  "kokvra": {"namn": "Kokvrå", "kategori": "Möbler och inredning", "storlek": [1.82, 2.1, 0.637], "farg": "#d9d5c7", "bilder": [], "hinder": null},
+  "kontorsvagg": {"namn": "Kontorsvägg med fönster", "kategori": "Hus", "storlek": [3.0, 2.7, 0.16], "farg": "#e4e0d6", "bilder": [], "hinder": null},
+  "kontorsdorr": {"namn": "Kontorsvägg med dörr", "kategori": "Hus", "storlek": [1.4, 2.7, 1.04], "farg": "#e4e0d6", "bilder": [], "hinder": [[0.22, 2.7, 0.15, -0.6, 0, 0.44], [0.22, 2.7, 0.15, 0.6, 0, 0.44], [0.06, 2.06, 0.92, 0.45, 0, -0.06]]},
+  "golvlist": {"namn": "Golvlist, 3 m", "kategori": "Möbler och inredning", "storlek": [3.0, 0.12, 0.03], "farg": "#efece4", "bilder": [], "hinder": []},
+  "kulle-med-hoghus": {"namn": "Kulle med höghus", "kategori": "Hus", "storlek": [40.659, 39.4, 40.749], "farg": "#b9ab98", "bilder": [], "hinder": [[36, 2, 26, -0.053, 0, 0.103], [26, 2, 36, -0.053, 0, 0.103], [28, 5, 28, -0.053, 0, 0.103], [14, 26, 11, -0.053, 6.6, 0.103]]},
+  "torn": {"namn": "Torn", "kategori": "Hus", "storlek": [9.0, 46.1, 9.0], "farg": "#a7a39b", "bilder": [], "hinder": [[9, 36, 9, 0.0, 0, 0.0]]},
+  "portal": {"namn": "Portal", "kategori": "Hus", "storlek": [10.9, 7.75, 1.87], "farg": "#b5a48c", "bilder": ["Bild"], "hinder": [[1.9, 7.7, 1.7, -4.1, 0, -0.035], [1.9, 7.7, 1.7, 4.1, 0, -0.035]]}
+}
