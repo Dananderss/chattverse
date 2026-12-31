@@ -117,8 +117,10 @@
 </dialog>
 
 <dialog id="gast">
-  <div class="rad"><b>Gästlänk på hemnätet</b><button id="gaststang">Stäng</button></div>
+  <div class="rad"><b>Gästlänk</b><button id="gaststang">Stäng</button></div>
   <p id="gastlage" role="status"></p>
+  <label>Gästen kommer in via <select id="gastvia"><option value="hem">samma nätverk hemma</option><option value="tailscale">Tailscale, från en annan bostad</option></select></label>
+  <p id="gasthinder" class="svaret" hidden></p>
   <button id="gastpa">Slå på gästlänken</button>
   <label>Gästens namn <input id="gastnamn" maxlength="30"></label>
   <div id="gastdetaljer" hidden>
@@ -129,7 +131,7 @@
     <div id="gastbyggt"></div>
     <button id="gastny">Byt länk</button>
   </div>
-  <p class="svag">Gästen kan gå runt, prata med Mäklaren, söka i hela chatten och se bilder, video och ljud. Din logg och ditt minne syns inte. Länken fungerar bara på samma nätverk och bara medan motorn är igång. Den som har länken kommer in, så skicka den bara till gästen.</p>
+  <p class="svag">Gästen kan gå runt, prata med Mäklaren, söka i hela chatten och se bilder, video och ljud. Din logg och ditt minne syns inte. Länken fungerar bara den väg du har valt och bara medan motorn är igång. Den som har länken kommer in, så skicka den bara till gästen.</p>
   <p id="gaststatus" class="svag" role="status"></p>
   <details><summary>Gästens frågor till Mäklaren</summary><div id="gastsamtal"></div></details>
 </dialog>

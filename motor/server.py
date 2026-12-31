@@ -359,7 +359,8 @@ class Gastsvar(Svar):
 def gastlage():
     d = GASTBOK.las()
     pa = gast.server is not None
-    return {"pa": pa, "bygg": gast.bygg, "namn": d["namn"], "inne": gast.inne(d["namn"]),
+    via = d.get("via", "hem")
+    return {"pa": pa, "via": via, "hinder": gast.tailscale().get("fel") if via == "tailscale" else None, "bygg": gast.bygg, "namn": d["namn"], "inne": gast.inne(d["namn"]),
             "lank": f"http://{gast.adress}/g/{d['nyckel']}" if pa else None,
             "samtal": medhjalpare.las_samtal(30, d["namn"]), "byggsvar": d.get("byggsvar"),
             "byggt": gast.byggt(GASTBYGGE)}
@@ -393,10 +394,13 @@ def andra_gast(data):
         if not namn or namn.lower() in ("dan", "claude", "gemma", "mäklaren"):
             raise ValueError("Välj ett annat namn")
         GASTBOK.andra(namn=namn)
+    if data.get("via") in ("hem", "tailscale") and data["via"] != GASTBOK.las().get("via", "hem"):
+        gast.stang_av()   # den gamla adressen ska inte vara öppen när Dan har valt en annan
+        GASTBOK.andra(via=data["via"])
     if data.get("nylank"):
         GASTBOK.andra(nyckel=gast.secrets.token_urlsafe(24))
     if data.get("pa") is True:
-        gast.satt_pa(Server, Gastsvar, int(os.environ.get("VERSE_GASTPORT", PORT + 1)))
+        gast.satt_pa(Server, Gastsvar, int(os.environ.get("VERSE_GASTPORT", PORT + 1)), GASTBOK.las().get("via"))
         if GASTBOK.las().get("bygg") and not gast.bygg:   # som det var när länken stängdes
             VARLDEN.kopiera()
             gast.bygg = True

@@ -1,4 +1,4 @@
-"""Gästlänken: en vän på samma hemnät kan komma in i världen med en hemlig länk.
+"""Gästlänken: en vän på samma hemnät, eller via Tailscale, kan komma in i världen med en hemlig länk.
 
 Gästen får en egen server på en egen port. Den är avstängd tills Dan slår på den i motorn, och stängs
 när motorn stängs. Allt som inte står i FAR_LASA och FAR_SKICKA nekas.
@@ -11,7 +11,9 @@ import math
 import os
 import re
 import secrets
+import shutil
 import socket
+import subprocess
 import threading
 import time
 from http.cookies import CookieError, SimpleCookie
@@ -43,6 +45,48 @@ def hemadress():
     if not ipaddress.ip_address(ip).is_private or ip.startswith(("127.", "169.254.")):
         raise ValueError("Hittar ingen adress på hemnätet. Är datorn ansluten till routern?")
     return ip
+
+
+_tailscale = (0, None)   # när det senast kontrollerades, och svaret
+
+
+def tailscale():
+    """Datorns adress i Tailscale: {"adress": "100.x.y.z"}, eller {"fel": varför det inte går}."""
+    global _tailscale
+    if time.time() - _tailscale[0] < 8:
+        return _tailscale[1]
+    program = shutil.which("tailscale") or os.path.join(os.environ.get("ProgramFiles", ""), "Tailscale", "tailscale.exe")
+    if not os.path.isfile(program):
+        ut = {"fel": "Tailscale är inte installerat på den här datorn."}
+    else:
+        try:
+            r = subprocess.run([program, "status", "--json"], capture_output=True, timeout=5, encoding="utf-8",
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            ut = tolka_status(json.loads(r.stdout))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            ut = {"fel": "Tailscale svarar inte. Öppna programmet och försök igen."}
+    _tailscale = (time.time(), ut)
+    return ut
+
+
+def tolka_status(d):
+    if d.get("BackendState") == "NeedsLogin":
+        return {"fel": "Tailscale är installerat men inte inloggat. Logga in i programmet."}
+    if d.get("BackendState") != "Running":
+        return {"fel": "Tailscale är inte anslutet. Klicka på Connect i programmet."}
+    ip = next((x for x in (d.get("Self") or {}).get("TailscaleIPs") or [] if "." in x), None)
+    if not ip or ipaddress.ip_address(ip) not in ipaddress.ip_network("100.64.0.0/10"):
+        return {"fel": "Tailscale har inte gett datorn någon adress än."}
+    return {"adress": ip}
+
+
+def valj_adress(via):
+    if via != "tailscale":
+        return hemadress()
+    t = tailscale()
+    if "fel" in t:
+        raise ValueError(t["fel"])
+    return t["adress"]
 
 
 class Gastbok:
@@ -110,12 +154,12 @@ def stryk(fil, id_):
         os.replace(tmp, fil)
 
 
-def satt_pa(klass, svar, port):
+def satt_pa(klass, svar, port, via="hem"):
     global server, adress
     with LAS:
         if server:
             return
-        ip = hemadress()
+        ip = valj_adress(via)
         try:
             ny = klass((ip, port), svar)
         except OSError as fel:

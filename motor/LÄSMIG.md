@@ -33,6 +33,8 @@ och F ändrar storlek.
 - "Gäst" i byggläget slår på en hemlig länk för en vän på samma nätverk. Den är av när motorn startar. Gästen kan
   prata med Mäklaren och läsa arkivet, och bygga om du kryssar i det. Loggen och ditt minne syns inte för gästen.
   `gast.py` räknar upp vad gästen når, allt annat nekas.
+- Gästen kommer in via samma nätverk hemma eller via Tailscale, som du väljer under Gäst. Med Tailscale lyssnar gästens
+  server bara på datorns Tailscale-adress. Panelen säger till om Tailscale inte är installerat eller anslutet.
 - Första gången får gästen frågan "Vill du kunna bygga?". Ett tydligt ja slår på bygget. Andra svar visas bara för dig.
   Under Gäst ser du svaret och vad gästen har byggt, och kan ångra en sak i taget eller allt. Har du ändrat en sak
   efter gästen får den vara kvar.

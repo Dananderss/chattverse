@@ -50,6 +50,7 @@ export class Gastruta {
     $('gastknapp').onclick = () => { $('gast').showModal(); this.hamta(); };
     $('gaststang').onclick = () => $('gast').close();
     $('gastpa').onclick = () => this.andra({ pa: !this.d.pa });
+    $('gastvia').onchange = e => this.andra({ via: e.target.value }, 'Länken är av tills du slår på den igen.');
     $('gastbygg').onchange = e => this.andra({ bygg: e.target.checked });
     $('gastnamn').onchange = e => this.andra({ namn: e.target.value });
     $('gastny').onclick = () => this.andra({ nylank: true }, 'Den gamla länken gäller inte längre.');
@@ -60,7 +61,8 @@ export class Gastruta {
   async andra(nytt, text = '') { try { this.rita(await hamta('/api/gast', nytt)); this.varld.rev.gast = this.d.pa; this.status(text); } catch (e) { this.status(e.message); this.hamta(); } }
   async angra(id) { await this.andra({ angra: id }); if (this.d.kvar?.length) this.status(`Du har själv ändrat ${this.d.kvar.join(', ')} efteråt, så det är orört.`); }
   rita(d) {
-    this.d = d; $('gastpa').textContent = d.pa ? 'Stäng av gästlänken' : 'Slå på gästlänken'; $('gastpa').classList.toggle('pa', !d.pa);
+    this.d = d; $('gastvia').value = d.via ?? 'hem'; $('gasthinder').hidden = !d.hinder; $('gasthinder').textContent = d.hinder ?? ''; $('gastpa').disabled = !d.pa && !!d.hinder;
+    $('gastpa').textContent = d.pa ? 'Stäng av gästlänken' : 'Slå på gästlänken'; $('gastpa').classList.toggle('pa', !d.pa);
     $('gastlage').textContent = d.pa ? (d.inne ? `${d.namn} är inne nu.` : `Länken är på. ${d.namn} är inte inne.`) : 'Länken är av. Ingen annan kan nå världen.';
     $('gastdetaljer').hidden = !d.pa; $('gastlank').value = d.lank ?? ''; $('gastbygg').checked = d.bygg;
     if (document.activeElement !== $('gastnamn')) $('gastnamn').value = d.namn;
