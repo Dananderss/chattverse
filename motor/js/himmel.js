@@ -99,9 +99,10 @@ export class Himmel {
     // Under jord når varken sol eller himmel. I byggläget finns ett svagt arbetsljus, så att man ser vad man gör.
     const under = underJord(kamera.position.y); this.sol.intensity *= 1 - under; this.himmelsljus.intensity *= 1 - under * (this.arbetsljus ? 0.35 : 0.95); this.varld.material.skymning(under);
     this.dom.position.copy(kamera.position);
+    const vidd = kamera.position.y > 40 ? 230 : 70, c = this.sol.shadow.camera; if (c.right !== vidd) { Object.assign(c, { left: -vidd, right: vidd, top: vidd, bottom: -vidd, far: vidd > 70 ? 600 : 320 }); c.updateProjectionMatrix(); }   // högt upp ser man hela staden
     // Skuggkameran flyttas i steg, så att skuggorna inte darrar när man går.
     const m = this.sol.target.position.set(Math.round(kamera.position.x / 4) * 4, 0, Math.round(kamera.position.z / 4) * 4);
-    this.sol.position.copy(riktning).multiplyScalar(h < 0 ? -1 : 1).setY(Math.max(0.12, Math.abs(riktning.y))).multiplyScalar(150).add(m);
+    this.sol.position.copy(riktning).multiplyScalar(h < 0 ? -1 : 1).setY(Math.max(0.12, Math.abs(riktning.y))).multiplyScalar(vidd > 70 ? 300 : 150).add(m);
 
     const styrka = this.lyktstyrka(this.tid);
     for (const [id, g] of this.varld.grupper) if (g.userData.lampa) {
@@ -114,7 +115,7 @@ export class Himmel {
     if ((this.nasta -= dt) <= 0) {
       this.nasta = 0.25;
       const p = new THREE.Vector3(), lista = [], armaturer = [...this.varld.grupper].filter(([, g]) => g.userData.ror);
-      for (const [id, g] of this.varld.grupper) if (this.varld.objekt[id].typ === 'lykta' || this.varld.objekt[id].typ === 'hus' || g.userData.ror || g.userData.hiss) {
+      for (const [id, g] of this.varld.grupper) if (this.varld.objekt[id].typ === 'lykta' || this.varld.objekt[id].typ === 'hus' || g.userData.ror || (g.userData.hiss && !this.varld.objekt[id].osynlig)) {
         const o = this.varld.objekt[id];   // hus har en lampa i taket, tills man sätter upp en egen armatur
         if (o.typ === 'hus' && armaturer.some(([, a]) => { const l = g.worldToLocal(a.position.clone()); return Math.abs(l.x) < o.storlek[0] / 2 && Math.abs(l.z) < o.storlek[2] / 2 && l.y > 0 && l.y < o.storlek[1]; })) continue;
         if (g.userData.ror) { lista.push([o.tand === 'Släckt' ? Infinity : g.position.distanceToSquared(kamera.position), g.position.clone(), 5, id, o.ljusfarg || '#fff1d6']); continue; }

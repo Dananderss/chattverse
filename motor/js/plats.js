@@ -1,12 +1,13 @@
 // Platserna i staden: vilka som finns, var det är ledigt på dem och vad "placera detta i Gruvan" betyder.
 import * as THREE from 'three';
+import { paYtan } from './mark.js';
 
 const MARGINAL = 0.35, HOJD = 0.25;   // lägre saker än så, till exempel mattor, går att ställa något på
 const grad = THREE.MathUtils.degToRad;
 
 // [[id, namn]] i bokstavsordning: hus och områden med skylt, och torget.
 export function platser(varld) {
-  return Object.entries(varld.objekt).filter(([id, o]) => o.typ === 'rum' || (o.typ === 'hus' || o.typ === 'yta') && (o.skylt || id === 'torget'))
+  return Object.entries(varld.objekt).filter(([id, o]) => o.typ === 'rum' || ['hus', 'yta', 'flak'].includes(o.typ) && (o.skylt || id === 'torget'))
     .map(([id, o]) => [id, o.namn]).sort((a, b) => a[1].localeCompare(b[1], 'sv', { numeric: true }));
 }
 
@@ -29,7 +30,7 @@ export function ledigt(varld, o, platsId, utom = null) {
   const led = m => { const n = Math.floor(m / 0.5), ut = []; for (let i = -n; i <= n; i++) ut.push(i * 0.5); return ut; };
   for (const x of led(mx)) for (const z of led(mz)) if (!(hus && z + lz > pd / 2 - 2.2 && Math.abs(x) - lx < 1.4)) prov.push([Math.hypot(x, z), x, z]);   // dörren hålls fri
   for (const [, x, z] of prov.sort((a, b) => a[0] - b[0])) {
-    const [wx, wz] = ut(x, z);
+    const [wx, wz] = ut(x, z); if (p.typ === 'flak' && ![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b]) => paYtan(p, wx + a * hx, wz + b * hz))) continue;
     if (vagen.some(b => b.min.x < wx + hx + MARGINAL && b.max.x > wx - hx - MARGINAL && b.min.z < wz + hz + MARGINAL && b.max.z > wz - hz - MARGINAL)) continue;
     const s = new THREE.Raycaster(new THREE.Vector3(wx, golv + HOJD + 0.05, wz), new THREE.Vector3(0, -1, 0));
     const y = s.intersectObjects([...varld.grupper].filter(([id]) => id !== utom && varld.objekt[id].typ !== 'scen').map(([, g]) => g), true)[0]?.point.y ?? golv;

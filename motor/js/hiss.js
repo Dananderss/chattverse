@@ -1,5 +1,7 @@
 // Hissar och luckor. En hiss stannar av sig själv vid varje golv som finns framför dörren, och en lucka täcker en nedgång.
 import * as THREE from 'three';
+import { paYtan } from './mark.js';
+import { skanna } from './skanning.js';
 
 const KORG = 2.4, STOLPE = 0.08, GOLV = 0.08, LUCKA = 0.06, FART = 8;
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
@@ -9,9 +11,9 @@ const lokalt = (o, p) => { const v = THREE.MathUtils.degToRad(o.rot || 0), x = p
 export function stopp(objekt, o) {
   const v = THREE.MathUtils.degToRad(o.rot || 0), ut = o.storlek[2] / 2 + 0.8, p = { x: o.pos[0] + Math.sin(v) * ut, z: o.pos[2] + Math.cos(v) * ut }, golv = [];
   for (const a of Object.values(objekt)) {
-    if (!['hus', 'rum', 'yta'].includes(a.typ)) continue;
-    const [x, z] = lokalt(a, p); if (Math.abs(x) > a.storlek[0] / 2 || Math.abs(z) > a.storlek[2] / 2) continue;
-    if (a.typ === 'yta') golv.push({ y: a.pos[1] + a.storlek[1], namn: a.namn }); else golv.push({ y: a.pos[1] + 0.1, namn: a.namn, rum: true });
+    if (!['hus', 'rum', 'yta', 'flak'].includes(a.typ)) continue;
+    const [x, z] = lokalt(a, p); if (Math.abs(x) > a.storlek[0] / 2 || Math.abs(z) > a.storlek[2] / 2 || (a.typ === 'flak' && !paYtan(a, p.x, p.z))) continue;
+    if (a.typ === 'yta' || a.typ === 'flak') golv.push({ y: a.pos[1] + a.storlek[1], namn: a.namn }); else golv.push({ y: a.pos[1] + 0.1, namn: a.namn, rum: true });
     if (a.typ === 'hus') golv.push({ y: a.pos[1] + a.storlek[1] + 0.25, namn: `${a.namn}, taket` });
   }
   const svar = [];
@@ -19,11 +21,13 @@ export function stopp(objekt, o) {
     const f = svar.at(-1);   // golv som ligger tätt är samma våning, till exempel gräset under ett hus
     if (f && g.y - f.y < 1) svar[svar.length - 1] = { y: g.y, namn: f.rum && !g.rum ? f.namn : g.namn, rum: f.rum || g.rum }; else svar.push(g);
   }
+  if (o.osynlig) svar.splice(1, Infinity, { y: o.pos[1] + o.storlek[1], namn: 'Ovanför staden' });
   return svar.map(({ y, namn }) => ({ y: Math.round(y * 100) / 100, namn }));
 }
 
 export const BYGG_HISS = {
   hiss(g, o, id) {
+    if (o.osynlig) return glashiss.call(this, g, o, id);
     const [b, h, d] = o.storlek, m = this.mat('#3b3e44'), glas = this.material.hamta(o.farg || '#9fb4c4', o.textur, { roughness: 0.85, alpha: 0.18, ...o }), t = 0.06, topp = h + KORG;
     const plan = stopp(this.objekt, o).map(s => s.y - o.pos[1]), dold = (fast, del, x) => { if (fast) Object.assign(this.hinder.at(-1), { del, ...x }); };
     for (const x of [-1, 1]) for (const z of [-1, 1]) this.lada(g, id, m, [STOLPE, topp, STOLPE], [x * (b - STOLPE) / 2, 0, z * (d - STOLPE) / 2]);
@@ -45,6 +49,17 @@ export const BYGG_HISS = {
     g.userData.hiss = { korg, plan, y: 0 };
   },
 };
+// Den osynliga hissen är bara en korg av glas. Väggarna följer med korgen, och inget syns förrän man är nära.
+function glashiss(g, o, id) {
+  const [b, , d] = o.storlek, genomskinlig = (color, opacity) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false }), glas = genomskinlig(o.farg || '#9fb4c4', 0.05), list = genomskinlig('#dff4ff', 0.35), t = 0.05;
+  const korg = new THREE.Group(); korg.name = 'korg'; g.add(korg);
+  const del = (matt, plats, namn) => { const m = this.lada(g, id, glas, matt, plats); m.castShadow = false; this.hinder.at(-1).del = namn; korg.add(m); return m; };
+  del([b, GOLV, d], [0, 0, 0], 'korg'); for (const s of [-1, 1]) del([t, KORG, d], [s * (b - t) / 2, 0, 0], 'vagg');
+  del([b, KORG, t], [0, 0, -(d - t) / 2], 'vagg'); del([b, KORG, t], [0, 0, (d - t) / 2], 'fram').name = 'fram';
+  for (const y of [0, KORG]) for (const s of [-1, 1]) for (const m of [this.lada(g, id, list, [b, 0.025, 0.025], [0, y, s * d / 2], false), this.lada(g, id, list, [0.025, 0.025, d], [s * b / 2, y, 0], false)]) { m.castShadow = false; korg.add(m); }
+  korg.traverse(m => { if (m.isMesh) m.userData.egen = true; });
+  g.userData.hiss = { korg, plan: stopp(this.objekt, o).map(s => s.y - o.pos[1]), y: 0 };
+}
 // Läggs till av nedgången när den har en lucka.
 export function byggLucka(g, o, id) {
   const [b, , d] = o.storlek, m = this.lada(g, id, this.mat(o.luckfarg || o.farg || '#8f8a80', o.lucktextur), [b, LUCKA, d], [0, 0, 0]); m.name = 'lucka'; this.hinder.at(-1).del = 'lucka';
@@ -54,7 +69,7 @@ export class Hissar {
   constructor(varld, spelare) { Object.assign(this, { varld, spelare, lage: new Map(), nara: null, tips: '', vidStang: () => {} }); }
 
   uppdatera(dt, igang) {
-    this.nara = null; this.tips = ''; const s = this.spelare, p = s.pos, gar = igang && !s.flyger;
+    this.nara = null; this.tips = ''; this.spelare.iHiss = null; const s = this.spelare, p = s.pos, gar = igang && !s.flyger;
     for (const [id, g] of this.varld.grupper) {
       const o = this.varld.objekt[id];
       if (o.typ === 'hiss') this.hiss(dt, id, g, o, p, gar); else if (o.typ === 'nedgang' && o.lucka) this.lucka(dt, id, g, o, p, gar);
@@ -69,6 +84,7 @@ export class Hissar {
     if (Math.abs(kvar) > 0.002) l.y += Math.sign(kvar) * Math.min(Math.abs(kvar), dt * Math.min(FART, Math.abs(kvar) * 1.6 + 0.4)); else l.y = plan[l.mal];
     if (inne && gar && l.y !== y0) { p.y = o.pos[1] + l.y + GOLV; this.spelare.fart = 0; this.spelare.pa = true; }
     const framme = l.y === plan[l.mal]; g.userData.hiss.y = l.y; korg.position.y = l.y;
+    if (o.osynlig) return this.glas(id, g, o, l, p, inne, framme, gar);
     for (const h of this.varld.hinder) if (h.id === id && h.del) {
       if (h.del === 'korg') { h.y0 = o.pos[1] + l.y; h.y1 = h.y0 + GOLV; }
       else { h.hojd ??= [h.y0, h.y1]; const oppen = framme && h.vaning === l.mal; [h.y0, h.y1] = oppen ? [-1e4, -1e4] : h.hojd; g.getObjectByName(`dorr${h.vaning}`).visible = !oppen; }
@@ -78,6 +94,15 @@ export class Hissar {
     const i = plan.findIndex(q => Math.abs(p.y - o.pos[1] - q) < 1);
     if (i >= 0 && !(framme && i === l.mal) && Math.abs(x) < b / 2 + 0.6 && z > 0 && z < d / 2 + 2) { this.nara = { id, vaning: i }; this.tips = l.mal === i ? 'Hissen kommer' : 'E: kalla på hissen'; }
   }
+  glas(id, g, o, l, p, inne, framme, gar) {
+    const { korg, plan } = g.userData.hiss, oppen = framme && l.mal === 0, nere = Math.abs(p.y - o.pos[1] - plan[0]) < 1, vid = Math.hypot(p.x - o.pos[0], p.z - o.pos[2]);
+    for (const h of this.varld.hinder) if (h.id === id && h.del) { h.y0 = o.pos[1] + l.y; h.y1 = h.y0 + (h.del === 'korg' ? GOLV : KORG); if (h.del === 'fram' && oppen) h.y0 = h.y1 = -1e4; }
+    korg.getObjectByName('fram').visible = !oppen; korg.visible = inne || this.spelare.flyger || (vid < 5 && Math.abs(p.y - o.pos[1] - l.y) < 3);
+    if (inne && gar && !oppen) this.spelare.iHiss = id;   // på väg genom tak och mark
+    if (!gar || plan.length < 2) return;
+    if (inne) { if (framme) { this.nara = { id, byt: l.mal ? 0 : 1 }; this.tips = l.mal ? 'E: åk ner' : 'E: åk upp'; } }
+    else if (nere && !oppen && vid < 3) { this.nara = { id, vaning: 0 }; this.tips = l.mal ? 'E: kalla på hissen' : 'Hissen kommer'; }
+  }
   // Öppnas med E, och av sig själv för den som kommer nerifrån. Stängs när man har gått därifrån.
   lucka(dt, id, g, o, p, gar) {
     let l = this.lage.get(id); if (!l) this.lage.set(id, l = { oppen: false, k: 0 });
@@ -86,12 +111,12 @@ export class Hissar {
     l.k = THREE.MathUtils.clamp(l.k + (l.oppen ? 1 : -1) * dt * 1.6, 0, 1);
     const m = g.getObjectByName('lucka'); m.position.set(b * l.k, LUCKA / 2 + 0.005, 0);
     const v = this.varld.hinder.find(q => q.id === id && q.del === 'lucka'); v.hojd ??= [v.y0, v.y1]; [v.y0, v.y1] = l.k > 0.5 ? [-1e4, -1e4] : v.hojd;
-    if (gar && !l.oppen && ute < 1.5 && Math.abs(over) < 1.5) { this.nara = { id, lucka: true }; if (!o.hemlig) this.tips = 'E: öppna luckan'; }
+    if (gar && !l.oppen && ute < 1.5 && Math.abs(over) < 1.5) { this.nara = { id, lucka: true }; if (!o.hemlig) this.tips = document.getElementById('skanning') ? '' : o.skanning ? 'E: låt luckan läsa dina ögon' : 'E: öppna luckan'; }
   }
   // Ger true om knappen E användes här.
   tryck() {
-    const n = this.nara; if (!n) return false; const l = this.lage.get(n.id);
-    if (n.lucka) l.oppen = true; else if (n.inne) this.valj(n.id); else l.mal = n.vaning;
+    const n = this.nara; if (!n) return false; const l = this.lage.get(n.id), oga = this.varld.objekt[n.id].skanning ? f => skanna(this.spelare, f) : f => f();
+    if (n.lucka) oga(() => { l.oppen = true; }); else if (n.byt != null) oga(() => { l.mal = n.byt; }); else if (n.inne) this.valj(n.id); else l.mal = n.vaning;
     return true;
   }
   valj(id) {

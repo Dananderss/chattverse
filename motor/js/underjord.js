@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { byggLucka, stopp } from './hiss.js';
 
 export const SIDOR = { fram: 'Fram', bak: 'Bak', vanster: 'Vänster', hoger: 'Höger' };
-export const SKARS = new Set(['yta', 'hus', 'rum', 'nedgang']);   // det som får hål
-const VAGG = 0.3, GOLV = 0.1, TAK = 0.25, SCHAKT = 0.15, GLAPP = 0.3, MINST = 0.6;
+export const SKARS = new Set(['yta', 'vag', 'flak', 'hus', 'rum', 'nedgang']);   // det som får hål
+const VAGG = 0.3, GOLV = 0.1, TAK = 0.25, SCHAKT = 0.15, GLAPP = 0.32, MINST = 0.6;
 const grad = THREE.MathUtils.degToRad, varv = v => ((Math.round(v) % 4) + 4) % 4;
 
 // Fritt utrymme inne i objektet, i dess egna koordinater: [halv bredd, halvt djup, golv, tak].
@@ -30,7 +30,7 @@ function ut(o, x0, x1, y0, y1, z0, z1) {
 export function halen(objekt) {
   const alla = Object.entries(objekt).filter(([, o]) => ['rum', 'nedgang', 'hus'].includes(o.typ)), svar = [];
   // En hiss går genom alla golv och tak i sin höjd. Våningarna följer med, så att den byggs om när de ändras.
-  for (const [id, o] of Object.entries(objekt)) if (o.typ === 'hiss') { const [b, h, d] = o.storlek; svar.push({ utom: id, ...ut(o, -b / 2, b / 2, 0.02, h + 0.35, -d / 2, d / 2), stopp: stopp(objekt, o) }); }
+  for (const [id, o] of Object.entries(objekt)) if (o.typ === 'hiss') { const [b, h, d] = o.storlek; svar.push({ utom: id, ...ut(o, -b / 2, b / 2, 0.02, h + 0.35, -d / 2, d / 2), ...(o.osynlig && { y0: 1e5, y1: 1e5 }), stopp: stopp(objekt, o) }); }   // den osynliga åker igenom allt utan hål
   for (const [id, o] of alla) {
     if (o.typ === 'hus') continue;
     const [b, h, d] = o.storlek, [ix, iz, i0, i1] = inne(o);

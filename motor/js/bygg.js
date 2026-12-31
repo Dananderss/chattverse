@@ -249,6 +249,7 @@ export class Bygg {
       const tak = new THREE.Raycaster(new THREE.Vector3(o.pos[0], o.pos[1] + 1, o.pos[2]), new THREE.Vector3(0, 1, 0)).intersectObject(this.varld.rot, true)[0]?.point.y ?? o.pos[1] + 3.5;
       o.pos[1] = avrunda(tak - o.storlek[1]);
     }
+    if (t.mer) Object.assign(o, structuredClone(t.mer));
     if (t.skylt) o.skylt = true;
     this.varld.andra([{ id, efter: o }]); this.markera(id); $('panel').scrollTop = 0;
   }
@@ -278,7 +279,7 @@ export class Bygg {
     const pos = ledigt(this.varld, o, platsId, id);
     if (!pos) { this.varld.sagTill(`${o.namn} får inte plats i ${p.namn}`, 5000); return false; }
     this.andra({ pos }, id); this.markera(id); this.varld.sagTill(`Flyttade ${o.namn} till ${p.namn}. Ctrl+Z ångrar.`, 4000);
-    if (p.typ === 'yta') { this.flygTill(id); return true; }
+    if (p.typ === 'yta' || p.typ === 'flak') { this.flygTill(id); return true; }
     // Inne i ett hus: stå på dörrens sida om objektet, så att ingen vägg skymmer.
     const v = THREE.MathUtils.degToRad(p.rot || 0), fram = new THREE.Vector3(Math.sin(v), 0, Math.cos(v)), z = (pos[0] - p.pos[0]) * fram.x + (pos[2] - p.pos[2]) * fram.z;
     const a = Math.min(Math.max(...o.storlek) * 1.3 + 2.5, Math.max(1.5, p.storlek[2] / 2 - 0.7 - z)), s = this.spelare;
@@ -369,8 +370,10 @@ export class Bygg {
       reglage('Roughness', 'roughness', o.typ === 'modell' ? this.varld.modeller.grov(o.modell) : 1), reglage('Metallic', 'metallic', 0), reglage('Opacitet', 'alpha', 1), reglage('Emission', 'emission', 0, 5)));
     if (o.typ === 'rum') barn.push(avsnitt('Rummet', true, el('p', { className: 'svag', textContent: 'En öppen sida blir en öppning där den möter ett annat rum, en nedgång eller ett hus.' }), ...Object.entries(SIDOR).map(([k, n]) => kryss(`sidor.${k}`, `${n} öppen`)),
       rad('Golvets färg', farg('golvfarg', '#6f6a62')), rad('Golvets textur', val('golvtextur', texturer, 'Ingen')), rad('Takets färg', farg('takfarg', '#5c5a58'))));
-    if (o.typ === 'nedgang') barn.push(avsnitt('Trappan', true, rad('Stegens färg', farg('stegfarg', '#77736b')), rad('Stegens textur', val('stegtextur', texturer, 'Ingen')), kryss('lucka', 'Lucka över trappan, öppnas med E'), ...(o.lucka ? [kryss('hemlig', 'Hemlig, visar ingen text'), rad('Luckans färg', farg('luckfarg', o.farg || '#8f8a80')), rad('Luckans textur', val('lucktextur', texturer, 'Ingen'))] : [kryss('utanracke', 'Utan räcke')])));
-    if (o.typ === 'hiss') barn.push(avsnitt('Hissen', true, el('p', { className: 'svag', textContent: 'Stannar vid varje golv framför dörren, så långt som höjden räcker.' }), el('p', { textContent: stopp(this.varld.objekt, o).map(s => s.namn).reverse().join(', ') || 'Inget golv framför dörren' })));
+    if (o.typ === 'vag') barn.push(avsnitt('Vägen', true, reglage('Bredd', 'bredd', 6, 20), reglage('Trottoar', 'trottoar', 0, 6), rad('Trottoarens färg', farg('trottoarfarg', '#a9a9a9')), rad('Trottoarens textur', val('trottoartextur', texturer, 'Gatsten')), kryss('kantig', 'Raka hörn')));
+    if (o.typ === 'flak') barn.push(avsnitt('Formen', true, kryss('kantig', 'Raka hörn')));
+    if (o.typ === 'nedgang') barn.push(avsnitt('Trappan', true, rad('Stegens färg', farg('stegfarg', '#77736b')), rad('Stegens textur', val('stegtextur', texturer, 'Ingen')), kryss('lucka', 'Lucka över trappan, öppnas med E'), ...(o.lucka ? [kryss('skanning', 'Skannar ögonen först'), kryss('hemlig', 'Hemlig, visar ingen text'), rad('Luckans färg', farg('luckfarg', o.farg || '#8f8a80')), rad('Luckans textur', val('lucktextur', texturer, 'Ingen'))] : [kryss('utanracke', 'Utan räcke')])));
+    if (o.typ === 'hiss') barn.push(avsnitt('Hissen', true, kryss('osynlig', 'Osynlig glashiss upp i luften'), kryss('skanning', 'Skannar ögonen först'), o.osynlig ? el('p', { className: 'svag', textContent: 'Går från golvet nederst till höjden överst, rakt igenom allt däremellan. Syns bara när man är nära.' }) : el('p', { className: 'svag', textContent: 'Stannar vid varje golv framför dörren, så långt som höjden räcker.' }), el('p', { textContent: stopp(this.varld.objekt, o).map(s => s.namn).reverse().join(', ') || 'Inget golv framför dörren' })));
     if (o.typ === 'hus') barn.push(avsnitt('Insidan', true, kryss('utandorr', 'Utan dörr, till exempel en övervåning'), rad('Färg inne', farg('insida.farg', o.insida?.textur ? '#ffffff' : o.farg || '#b8b8b8')), rad('Textur inne', val('insida.textur', texturer, 'Ingen')),
       el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.insida?.list, onchange: e => satt('insida.list', e.target.checked ? '#efece4' : null) }), 'Golvlister'), ...(o.insida?.list ? [farg('insida.list', '#efece4')] : []))));
     if (o.typ === 'hus') barn.push(avsnitt('Fönster', true, rad('Glasets färg', farg('fonster.farg', FONSTER.farg)), rad('Förval', forval('fonster')), reglage('Opacitet', 'fonster.alpha', FONSTER.alpha), reglage('Roughness', 'fonster.roughness', FONSTER.roughness), reglage('Metallic', 'fonster.metallic', FONSTER.metallic)));

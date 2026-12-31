@@ -6,6 +6,7 @@ import { Materialen } from './material.js';
 import { byggFigur } from './figur.js';
 import { Modeller } from './modell.js';
 import { BYGG_HISS } from './hiss.js';
+import { BYGG_MARK, TYPER_MARK } from './mark.js';
 import { BYGG_UNDER, SKARS, berorda, halen, skar } from './underjord.js';
 
 export const TYPER = {
@@ -15,6 +16,7 @@ export const TYPER = {
   nedgang: { namn: 'Nedgång', storlek: [2.4, 3.6, 6], farg: '#8f8a80' },
   hiss:  { namn: 'Hiss', storlek: [2, 6, 2], farg: '#9fb4c4' },
   yta:   { namn: 'Mark', storlek: [10, 0.1, 10], farg: '#a9a9a9' },
+  ...TYPER_MARK,
   skarm: { namn: 'Skärm', storlek: [6, 5, 0.3], farg: '#3a3a3a' },
   figur: { namn: 'Figur', storlek: [1, 1.8, 1], farg: '#4b6a9b' },
   scen:  { namn: 'Scen', storlek: [6, 0.1, 6], farg: '#ffd23f' },
@@ -269,7 +271,7 @@ export class Varld {
   stallVrede(id, styrka) { const v = this.grupper.get(id)?.getObjectByName('vrede'); if (v) v.rotation.z = -THREE.MathUtils.degToRad(vinkel(styrka)); }
 
   skylt(g, o) {
-    const [b, h, d] = o.storlek, fri = o.typ === 'yta';
+    const [b, h, d] = o.storlek, fri = o.typ === 'yta' || o.typ === 'flak';
     const c = document.createElement('canvas'), x = c.getContext('2d');
     const font = `64px "${o.typsnitt || 'Arial'}"`;
     x.font = font;
@@ -294,7 +296,7 @@ export class Varld {
 }
 
 const BYGG = {
-  ...BYGG_UNDER, ...BYGG_HISS,
+  ...BYGG_UNDER, ...BYGG_HISS, ...BYGG_MARK,
   block(g, o, id) {
     const [b, h, d] = o.storlek, m = this.matAv(o), f = o.form || 'Låda';
     if (['Cylinder', 'Klot', 'Kon'].includes(f)) this.rund(g, id, m, f, o.storlek);

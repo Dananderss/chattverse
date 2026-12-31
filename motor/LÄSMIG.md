@@ -132,6 +132,14 @@ Ett hus kan ha en egen yta på insidan. Markera huset och välj färg, textur oc
 världen. Allt sparas av sig självt i `../privat/karta/karta.json`, se `karta.py`. Bilden under kartan heter `flygbild.png`
 och ligger i samma mapp. Gästen kommer inte åt kartan.
 
+## Böjda vägar och fria ytor
+
+- **Böjd väg** (`vag`) följer sina punkter i en mjuk kurva. Bredd och trottoar ställs in i panelen.
+- **Fri yta** (`flak`) är en yta med valfri form: en park, en damm, ett torg. Med större höjd blir den en klippa eller en
+  terrass som man kan gå på och krocka med.
+- Formen ligger i `punkter` i världsfilen, som [x, z] från -0,5 till 0,5 av storleken. Panelen kan flytta, vrida och ändra
+  storlek, men själva punkterna går ännu inte att dra i byggläget. `kantig` ger raka hörn. Koden ligger i `js/mark.js`.
+
 ## Under jord, våningar och hissar
 
 - **Rum under jord** är en sluten låda. Kryssa i vilka sidor som ska vara öppna. En öppen sida blir en öppning där den
@@ -142,6 +150,9 @@ och ligger i samma mapp. Gästen kommer inte åt kartan.
   Med en lucka är trappan täckt tills man trycker E. En hemlig lucka visar ingen text.
 - **Hiss** stannar vid varje golv framför dörren, så långt höjden räcker: rum, hus, mark och tak. E kallar på den och
   E inne i hissen väljer våning. Den gör själv hål i golven. Varje spelare ser sin egen hisskorg.
+- **Osynlig glashiss** är ett val på hissen. Den går från golvet nederst till höjden överst, rakt genom allt däremellan
+  utan att göra hål. Korgen syns bara när man är nära, och högst upp stannar man kvar i glaset och ser ut över staden.
+- **Skannar ögonen först** är ett val på luckor och hissar. Skanningen tar fem sekunder och godkänner alltid.
 - Ett höghus byggs av hus ovanpå varandra. Sätt nästa hus 0,25 m över det förras höjd, och välj "Utan dörr" på dem.
 - Under jord når inget dagsljus, så sätt upp lysrör. I byggläget finns ett svagt arbetsljus.
 

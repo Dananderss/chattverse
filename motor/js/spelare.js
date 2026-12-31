@@ -66,7 +66,7 @@ export class Spelare {
   }
   krocka() {
     for (const h of this.varld.hinder) {
-      if (h.y1 <= this.pos.y + STEG || h.y0 >= this.pos.y + OGON + 0.15) continue;
+      if (h.inom || (this.iHiss && h.id !== this.iHiss) || h.y1 <= this.pos.y + STEG || h.y0 >= this.pos.y + OGON + 0.15) continue;
       const l = this.lokalt(h); if (!l) continue;
       let [x, z] = l;
       const nx = THREE.MathUtils.clamp(x, -h.hx, h.hx), nz = THREE.MathUtils.clamp(z, -h.hz, h.hz);
@@ -80,16 +80,19 @@ export class Spelare {
   }
   fall(dt) {
     let mark = -Infinity;
-    for (const h of this.varld.hinder) {
-      if (h.y1 > this.pos.y + STEG || h.y1 <= mark) continue;
-      const l = this.lokalt(h);
-      if (l && Math.abs(l[0]) < h.hx + 0.1 && Math.abs(l[1]) < h.hz + 0.1) mark = h.y1;
+    for (const kant of [0.1, 0.4]) {   // finns inget golv alls står man kanske i en smal glipa mellan två rum, så leta lite längre bort
+      for (const h of this.varld.hinder) {
+        if (h.y1 > this.pos.y + STEG || h.y1 <= mark || (this.iHiss && h.id !== this.iHiss)) continue;
+        const l = this.lokalt(h);
+        if (l && Math.abs(l[0]) < h.hx + kant && Math.abs(l[1]) < h.hz + kant && (!h.inom || h.inom(...l))) mark = h.y1;
+      }
+      if (mark > -1e3) break;
     }
-    if (mark === -Infinity) { mark = 0; this.pos.y = Math.max(0, this.pos.y); }   // utanför rummen under jord hamnar man på marken
+    if (mark < -1e3) { mark = 0; this.pos.y = Math.max(0, this.pos.y); }   // utanför rummen under jord hamnar man på marken
     this.fart -= 14 * dt;
     let y = this.pos.y + this.fart * dt;
     if (this.fart > 0) for (const h of this.varld.hinder) {   // slå i taket
-      if (h.y0 < this.pos.y + OGON || h.y0 > y + OGON + 0.15) continue;
+      if (h.inom || (this.iHiss && h.id !== this.iHiss) || h.y0 < this.pos.y + OGON || h.y0 > y + OGON + 0.15) continue;
       const l = this.lokalt(h);
       if (l && Math.abs(l[0]) < h.hx && Math.abs(l[1]) < h.hz) { y = this.pos.y; this.fart = 0; }
     }
