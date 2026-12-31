@@ -41,6 +41,9 @@ class Prov(unittest.TestCase):
         r = b.ratta("00000002-A.jpg = djur_hund\nGodkända: 1-3, 5", set(nu), nu)
         self.assertEqual(r, {**nu, "00000002-A.jpg": "djur_hund"})
         self.assertEqual(b.ratta("a.jpg = djur_okapi_eklam", {"a.jpg"}, syften=["Reklam", "MVP"]), {"a.jpg": "djur_okapi_Reklam"})
+        text = "a.jpg = djur_okapi\na.jpg | placering = vid sjön = norra\na.jpg | roll = NPC"
+        self.assertEqual(b.ratta(text, {"a.jpg"}), {"a.jpg": "djur_okapi"})
+        self.assertEqual(b.las_tillagg(text, {"a.jpg"}), {"a.jpg": {"placering": "vid sjön = norra", "roll": "NPC"}})
         for fel in ("Godkända: 4", "c.jpg = meme", "a.jpg = ../x"):
             with self.assertRaises(ValueError):
                 b.ratta(fel, {"a.jpg"})

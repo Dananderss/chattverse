@@ -13,7 +13,7 @@ dialog{max-width:min(900px,95vw);max-height:92vh;overflow:auto}dialog img{max-wi
 <div class=rad><label>Visa <select id=grupp></select></label><label><input type=checkbox id=klara> Visa även klara</label><span id=antal role=status></span>
 <button id=fore>Förra sidan</button><button id=nasta>Nästa sida</button></div>
 <div id=grid></div><datalist id=syften></datalist>
-<footer><div class=rad id=andra><b id=valda></b><select id=kat aria-label=Kategori></select><input id=detalj aria-label="Beskrivning eller namn" placeholder="beskrivning eller namn"><input id=syfte aria-label=Syfte list=syften placeholder="syfte, till exempel Hus"><button id=satt>Ändra de valda</button><button id=taforslag>Ta de föreslagna syftena</button><button id=bort>Märk DELETE</button><button id=avmark>Avmarkera</button></div>
+<footer><div class=rad id=andra><b id=valda></b><select id=kat aria-label=Kategori></select><input id=detalj aria-label="Beskrivning eller namn" placeholder="beskrivning eller namn"><input id=syfte aria-label=Syfte list=syften placeholder="tema, till exempel Hus"><input id=placering aria-label=Placering placeholder="plats i staden"><label><input type=checkbox id=roll> NPC</label><input id=anteckning aria-label=Anteckning size=40 placeholder="anteckning, skriv så långt du vill"><button id=satt>Ändra de valda</button><button id=taforslag>Ta de föreslagna syftena</button><button id=bort>Märk DELETE</button><button id=avmark>Avmarkera</button></div>
 <div class=rad><button id=godkann></button><button id=markera>Markera alla på sidan</button><button id=angra>Ångra senaste</button><button id=kopiera>Kopiera till projektet</button><span id=status role=status></span></div></footer>
 <dialog id=stor><button id=stang>Stäng</button><img id=storbild alt=""><p id=storinfo></p><div id=samtal></div></dialog>
 <script id=data type=application/json>DATA</script>
@@ -33,7 +33,7 @@ function rita(){
   $('antal').textContent=`${alla.length} bilder, sida ${sida+1} av ${sidor}. ${Object.keys(S).length} av ${B.length} är klara.`;$('fore').disabled=!sida;$('nasta').disabled=sida>=sidor-1;
   $('grid').replaceChildren(...visas.map(b=>{
     const k=el('button',{type:'button',className:'valj',onclick(){V.has(b)?V.delete(b):V.add(b);this.ariaPressed=V.has(b);fot()}},el('img',{src:b.mini,alt:b.beskrivning,loading:'lazy'}));k.ariaPressed=V.has(b);
-    return el('div',{className:'kort'},k,el('div',{className:'namn',textContent:namn(b)}),el('div',{className:'svag',textContent:[S[b.fil]?.n?'Ändrad':S[b.fil]?'Godkänd':b.oklart,b.forslag&&!S[b.fil]?`Syfte: ${b.forslag}?`:'',b.datum].filter(Boolean).join(' · ')}),
+    return el('div',{className:'kort'},k,el('div',{className:'namn',textContent:namn(b)}),el('div',{className:'svag',textContent:[...Object.values(S[b.fil]?.t||{}),S[b.fil]?.n?'Ändrad':S[b.fil]?'Godkänd':b.oklart,b.forslag&&!S[b.fil]?`Syfte: ${b.forslag}?`:'',b.datum].filter(Boolean).join(' · ')}),
       el('button',{type:'button',className:'mer',textContent:'Bild och samtal',onclick:()=>visa(b)}))}));
   fot();
 }
@@ -45,16 +45,17 @@ $('kat').append(el('option',{value:'',textContent:'samma kategori'}),...D.katego
 $('grupp').value=Math.max(0,G.findIndex(g=>B.some(b=>g[1](b)&&!S[b.fil])));
 $('grupp').onchange=()=>{sida=0;V.clear();rita()};$('klara').onchange=()=>{V.clear();rita()};const byt=d=>{sida+=d;V.clear();rita();scrollTo(0,0)};$('fore').onclick=()=>byt(-1);$('nasta').onclick=()=>byt(1);
 const stad=x=>x.trim().replace(/[<>:"/\\|?*=]/g,'').replace(/[\s_]+/g,'-');
-$('satt').onclick=()=>{const k=$('kat').value,d=stad($('detalj').value),s=$('syfte').value.split(',').map(stad).filter(Boolean).join('_');if(!k&&!d&&!s)return $('status').textContent='Välj först vad som ska ändras';
-  andra([...V],b=>{const f=delar(b);S[b.fil]={n:[k||f[0],d||f[1],s||f[2]]}});$('kat').value=$('detalj').value=$('syfte').value=''};
-$('taforslag').onclick=()=>{const m=[...V].filter(b=>b.forslag);if(!m.length)return $('status').textContent='De valda har inget föreslaget syfte';andra(m,b=>{const f=delar(b);S[b.fil]={n:[f[0],f[1],b.forslag]}})};
+$('satt').onclick=()=>{const k=$('kat').value,d=stad($('detalj').value),s=$('syfte').value.split(',').map(stad).filter(Boolean).join('_');const t={};for(const f of['placering','anteckning']){const x=$(f).value.replace(/\s+/g,' ').trim();if(x)t[f]=x}if($('roll').checked)t.roll='NPC';
+  if(!k&&!d&&!s&&!Object.keys(t).length)return $('status').textContent='Välj först vad som ska ändras';
+  andra([...V],b=>{const f=delar(b);S[b.fil]={n:[k||f[0],d||f[1],s||f[2]],t:{...S[b.fil]?.t,...t}}});$('roll').checked=false;$('placering').value=$('anteckning').value=$('kat').value=$('detalj').value=$('syfte').value=''};
+$('taforslag').onclick=()=>{const m=[...V].filter(b=>b.forslag);if(!m.length)return $('status').textContent='De valda har inget föreslaget syfte';andra(m,b=>{const f=delar(b);S[b.fil]={n:[f[0],f[1],b.forslag],t:S[b.fil]?.t}})};
 $('bort').onclick=()=>andra([...V],b=>S[b.fil]={n:[delar(b)[0].replace('_DELETE','')+'_DELETE','','']});$('avmark').onclick=()=>{V.clear();rita()};
 $('markera').onclick=()=>{visas.forEach(b=>V.add(b));rita()};$('godkann').onclick=()=>{const kvar=new Set(V);andra(visas.filter(b=>!V.has(b)&&!S[b.fil]),b=>S[b.fil]={ok:1});V=kvar;rita();scrollTo(0,0)};
 $('angra').onclick=()=>{S=JSON.parse(historik.pop());spara();rita()};$('stang').onclick=()=>$('stor').close();
 // Godkända bilder skrivs som nummer, med streck när alla mellan två nummer är godkända.
 function text(){const r=[],o=[...B].sort((a,b)=>a.fil<b.fil?-1:1);let f=null,s=null;const lagg=()=>{if(f)r.push(f===s?f:`${f}-${s}`);f=s=null};
   for(const b of o){if(S[b.fil]?.ok){const n=String(parseInt(b.fil));f??=n;s=n}else lagg()}lagg();
-  return ['Rättelser av bildnamn:',...o.filter(b=>S[b.fil]?.n).map(b=>`${b.fil} = ${namn(b)}`),...(r.length?['Godkända: '+r.join(', ')]:[])].join('\n')}
+  return ['Rättelser av bildnamn:',...o.filter(b=>S[b.fil]?.n).flatMap(b=>[`${b.fil} = ${namn(b)}`,...Object.entries(S[b.fil].t||{}).map(([f,x])=>`${b.fil} | ${f} = ${x}`)]),...(r.length?['Godkända: '+r.join(', ')]:[])].join('\n')}
 $('kopiera').onclick=async()=>{const t=text();if(!Object.keys(S).length)return $('status').textContent='Du har inte gått igenom något än';
   try{await navigator.clipboard.writeText(t);$('status').textContent='Kopierat. Klistra in det i projektet.'}catch{prompt('Kopiera texten:',t)}};
 rita();
