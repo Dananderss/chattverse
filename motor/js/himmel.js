@@ -98,13 +98,14 @@ export class Himmel {
     this.sol.intensity = (a[4] + (b[4] - a[4]) * k) * nedgang;
     // Under jord når varken sol eller himmel. I byggläget finns ett svagt arbetsljus, så att man ser vad man gör.
     const under = underJord(kamera.position.y); this.sol.intensity *= 1 - under; this.himmelsljus.intensity *= 1 - under * (this.arbetsljus ? 0.35 : 0.95); this.varld.material.skymning(under);
+    this.vader?.farga(this, under);   // moln, regn och dimma, se vader.js
     this.dom.position.copy(kamera.position);
     const vidd = kamera.position.y > 40 ? 230 : 70, c = this.sol.shadow.camera; if (c.right !== vidd) { Object.assign(c, { left: -vidd, right: vidd, top: vidd, bottom: -vidd, far: vidd > 70 ? 600 : 320 }); c.updateProjectionMatrix(); }   // högt upp ser man hela staden
     // Skuggkameran flyttas i steg, så att skuggorna inte darrar när man går.
     const m = this.sol.target.position.set(Math.round(kamera.position.x / 4) * 4, 0, Math.round(kamera.position.z / 4) * 4);
     this.sol.position.copy(riktning).multiplyScalar(h < 0 ? -1 : 1).setY(Math.max(0.12, Math.abs(riktning.y))).multiplyScalar(vidd > 70 ? 300 : 150).add(m);
 
-    const styrka = this.lyktstyrka(this.tid);
+    const styrka = Math.max(this.lyktstyrka(this.tid), this.vader?.lyktor ?? 0);
     for (const [id, g] of this.varld.grupper) if (g.userData.lampa) {
       if (!this.liv.has(id)) this.liv.set(id, new Lampliv(id));
       const l = this.liv.get(id); l.nu = l.steg(dt, this.lugn.matches); g.userData.lampa.material.emissiveIntensity = styrka * 2.2 * l.nu;

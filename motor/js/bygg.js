@@ -52,8 +52,8 @@ export class Bygg {
     // En knapp som man just klickat på ska inte tryckas igen av mellanslag, som flyger uppåt.
     addEventListener('click', e => { if (this.pa && e.detail && !document.querySelector('dialog[open]')) e.target.closest?.('button,summary,input[type=checkbox]')?.blur(); });
     addEventListener('keyup', e => { if (e.code === 'Space' && this.pa && !skriver() && document.activeElement?.matches('button,summary')) e.preventDefault(); });
-    $('tid').oninput = () => { himmel.tid = $('tid').value % 24; };
-    $('tidstopp').onchange = () => { himmel.stopp = $('tidstopp').checked; };
+    $('tid').oninput = () => himmel.vader.stallKlockan(+$('tid').value % 24, $('tidstopp').checked);
+    $('tidstopp').onchange = () => himmel.vader.stallKlockan(himmel.tid, $('tidstopp').checked);
     addEventListener('keydown', e => {
       if (!this.pa || skriver()) return;
       if (e.ctrlKey && (e.code === 'KeyZ' || e.code === 'KeyY')) { e.preventDefault(); return this.angra(e.code === 'KeyY' || e.shiftKey ? 1 : -1); }

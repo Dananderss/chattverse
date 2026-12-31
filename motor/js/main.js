@@ -17,6 +17,7 @@ import { Hissar } from './hiss.js';
 import { Liv } from './liv.js';
 import { Andra, Gastruta, byggfraga } from './gast.js';
 import { Samlare } from './samla.js';
+import { Vader } from './vader.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
 let toastTid;
@@ -53,6 +54,7 @@ const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn }); $('uppslagk
 maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };
 
 const liv = new Liv({ scen, varld, spelare, dialog, bygg }); varld.liv = liv;
+const vader = new Vader({ scen, varld, himmel, spelare, kamera, dialog, liv });
 const hissar = new Hissar(varld, spelare); hissar.vidStang = maklare.vidStang;
 const poster = bygg.poster = new Poster({ scen, varld, bygg, duk }), karaktarer = bygg.karaktarer = new Karaktarer({ varld, bygg, uppslag, liv, spelare, arkiv });
 poster.vidBygg = karaktarer.vidBygg = () => { if (!spelare.flyger) byggLage(true); };
@@ -88,7 +90,7 @@ addEventListener('keydown', e => {
 
 let forra = performance.now();
 function steg(dt) {
-  hissar.uppdatera(dt, igang); spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); liv.uppdatera(dt, igang); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
+  hissar.uppdatera(dt, igang); spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); liv.uppdatera(dt, igang); vader.uppdatera(dt, igang); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
   dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera(); if (hissar.tips && !dialog.nu) $('tips').textContent = hissar.tips;
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
@@ -96,7 +98,7 @@ function steg(dt) {
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
 uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); bygg.markera(id); bygg.flygTill(id); } };
-window.verse = { jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
+window.verse = { jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, vader, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
 const fraga = new URLSearchParams(location.search);
 if (fraga.get('uppslag') && !jag.gast) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
 if (fraga.has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar
