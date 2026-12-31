@@ -15,6 +15,7 @@ import { Poster } from './poster.js';
 import { Hissar } from './hiss.js';
 import { Liv } from './liv.js';
 import { Andra, Gastruta, byggfraga } from './gast.js';
+import { Samlare } from './samla.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
 let toastTid;
@@ -29,7 +30,7 @@ addEventListener('resize', storlek); storlek();
 const varld = new Varld(scen, sagTill);
 try { await varld.ladda(); } catch (e) { sagTill(`Kunde inte läsa världen: ${e.message}`, 1e9); throw e; }
 const himmel = new Himmel(scen, varld, rit), spelare = new Spelare(kamera, duk, varld), dialog = new Dialog(varld, kamera, duk, spelare);
-const bygg = new Bygg(scen, kamera, duk, varld, spelare, himmel); new Rita(varld, bygg);
+const bygg = new Bygg(scen, kamera, duk, varld, spelare, himmel); new Rita(varld, bygg); const samla = new Samlare(scen, varld, bygg, kamera);
 const manus = new Manus(varld, dialog); Object.assign(bygg, { manus, dialog }); dialog.byggtext = () => bygg.modal.text;
 const foto = new Foto(rit, scen, kamera, bygg), maklare = new Maklare({ scen, kamera, varld, spelare, himmel, dialog, bygg, foto });
 foto.maklare = bygg.maklare = maklare;
@@ -89,8 +90,9 @@ function steg(dt) {
   dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera(); if (hissar.tips && !dialog.nu) $('tips').textContent = hissar.tips;
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
-  rit.render(scen, kamera);
+  samla.uppdatera(); rit.render(scen, kamera);
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
 uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); bygg.markera(id); bygg.flygTill(id); } };
-window.verse = { jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen
+window.verse = { jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
+if (new URLSearchParams(location.search).has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar
