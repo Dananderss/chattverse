@@ -20,7 +20,13 @@ och F ändrar storlek.
 - 1, 2 och 3 visar pilarna för flytta, vrid och storlek.
 - Sifferfälten: dra i sidled, Shift för precision, Ctrl för jämna steg, klicka för att skriva.
 - Ctrl+Z ångrar, Ctrl+Shift+Z eller Ctrl+Y gör om, 200 steg. Ctrl+D kopierar, Delete tar bort.
-- End ställer det markerade på ytan under. Decimaltecknet på siffertangenterna flyger till det markerade.
+- End ställer det markerade på ytan under och Home på ytan över.
+- "Fäst mot ytor" (Shift+Tab): med G följer objektet pekaren och ställer sig på golv och bord, mot väggar och
+  under tak.
+- Högerklick öppnar en meny för det du pekar på. Under G, R och F avbryter högerklick.
+- Pilen ↺ vid ett ändrat värde återställer det till standard. För objektets egen färg gäller i stället färgen
+  när du markerade det. Avsnittet "Återställ" tar tillbaka hela objektet, även till tidigare starter av motorn.
+- Decimaltecknet på siffertangenterna flyger till det markerade.
 - "Hitta objekt" är delat i kategorier. Kategorin väljs automatiskt men går att byta på varje objekt.
 - Mark och gator är låsta, så att man inte råkar ta tag i dem. Hitta dem i listan.
 - "Rita texturer" öppnar ett enkelt ritprogram. En sparad textur sätts på det markerade objektet.

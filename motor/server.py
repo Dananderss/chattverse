@@ -84,6 +84,22 @@ def andra(andringar):
     return {"konflikter": konflikter}
 
 
+def versioner(id_):
+    """Hur objektet såg ut vid tidigare starter av motorn, nyast först. Lika versioner visas en gång."""
+    ut, sedda = [], set()
+    for fil in sorted(KOPIOR.glob("varld-*.json"), reverse=True)[:60]:
+        try:
+            objekt = las_json(fil)["objekt"].get(id_)
+        except (ValueError, KeyError):
+            continue
+        nyckel = json.dumps(objekt, sort_keys=True)
+        if objekt and nyckel not in sedda:
+            sedda.add(nyckel)
+            t = time.strptime(fil.stem[6:], "%Y%m%d-%H%M%S")
+            ut.append({"tid": time.strftime("%Y-%m-%d %H.%M", t), "objekt": objekt})
+    return ut
+
+
 def kontrollera_namn(namn):
     if not re.fullmatch(r"[a-zåäö0-9_-]{1,40}", namn):
         raise ValueError("Namnet får bara ha små bokstäver, siffror, - och _")
@@ -193,6 +209,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, {"dialoger": las_dialoger(), "media": {
                     k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
                     for k, v in e["media"].items()}})
+            elif vag.startswith("/api/versioner/"):
+                self.skicka(200, versioner(vag[15:]))
             elif vag == "/api/medhjalpare":
                 self.skicka(200, {"status": medhjalpare.status, "poster": medhjalpare.las_poster(),
                                   "minne": medhjalpare.las_minne(), "samtal": medhjalpare.las_samtal()})

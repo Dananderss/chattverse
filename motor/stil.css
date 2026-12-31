@@ -121,3 +121,14 @@ body:has(#maklare:not([hidden])) #replik{max-width:max(280px,calc(100vw - 680px)
 .drar,.drar #duk{cursor:grabbing}
 #mminne{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}
 #minnestext{flex:1;width:100%;resize:none;field-sizing:fixed}
+#meny{position:fixed;z-index:8;min-width:230px;max-width:290px;padding:6px;background:#f6f4ef;border:1px solid #a9a69e;border-radius:8px;box-shadow:0 6px 24px #0005}
+#meny>b{display:block;padding:4px 9px 6px}
+#meny>button{display:flex;justify-content:space-between;gap:16px;width:100%;border:0;background:none;padding:5px 9px;text-align:left}
+#meny button:not(:disabled):is(:hover,:focus-visible){background:#2459c4;color:#fff;outline:0}
+#meny kbd{border:0;background:none;padding:0;color:inherit;opacity:.65}
+#meny hr{border:0;border-top:1px solid #dedad0;margin:5px 0}
+.menyrad{display:flex;flex-wrap:wrap;gap:4px;padding:5px 9px}
+.menyrad button{padding:3px 8px}
+.medtillbaka{display:flex;gap:4px;min-width:0}
+.medtillbaka>:first-child{flex:1}
+.tillbaka{padding:0 8px}

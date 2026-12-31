@@ -31,9 +31,9 @@
     "berg-2": {"typ": "block", "namn": "Berg", "pos": [-85, 0, -72], "rot": -12, "storlek": [8, 11, 10], "farg": "#6d6963", "textur": "sten"},
     "berg-3": {"typ": "block", "namn": "Berg", "pos": [-43, 0, -70], "rot": 6, "storlek": [7, 6, 12], "farg": "#6d6963", "textur": "sten"},
     "berg-4": {"typ": "block", "namn": "Berg", "pos": [-66, 0, -79], "rot": 3, "storlek": [24, 13, 7], "farg": "#6d6963", "textur": "sten"},
-    "gruvan-bord": {"typ": "block", "namn": "Arbetsbord", "pos": [-70, 0.1, -68], "rot": 0, "storlek": [5, 0.9, 1.6], "farg": "#8a6f52", "textur": "plank"},
+    "gruvan-bord": {"typ": "block", "namn": "Arbetsbord", "pos": [-48.5, 0.1, -68], "rot": 90, "storlek": [5, 0.9, 1.6], "farg": "#8a6f52", "textur": "plank"},
     "gruvan-skrivare": {"typ": "block", "namn": "Storskrivare", "pos": [-54, 0.1, -70], "rot": 0, "storlek": [3.5, 1.5, 1.4], "farg": "#dddddd"},
-    "gruvan-skarm": {"typ": "skarm", "namn": "Gruvans tavla", "pos": [-62, 0.1, -73.8], "rot": 0, "storlek": [6, 4.5, 0.2], "farg": "#444444", "media": "gruvan"},
+    "gruvan-skarm": {"typ": "skarm", "namn": "Gruvans tavla", "pos": [-52, 0.1, -73.8], "rot": 0, "storlek": [6, 4.5, 0.2], "farg": "#444444", "media": "gruvan"},
     "hus-grus": {"typ": "yta", "namn": "Planen utanför Hus", "pos": [62, 0, -30], "rot": 0, "storlek": [28, 0.05, 46], "farg": "#9a968e", "textur": "asfalt", "last": true},
     "hus": {"typ": "hus", "namn": "Hus", "pos": [62, 0, -62], "rot": 0, "storlek": [26, 8, 18], "farg": "#a85b4b", "textur": "tegel", "skylt": true, "typsnitt": "Arial Black", "skyltfarg": "#ffffff"},
     "hus-matta": {"typ": "yta", "namn": "Gymmatta", "pos": [62, 0.1, -64], "rot": 0, "storlek": [16, 0.06, 8], "farg": "#3d4a5c"},
@@ -43,10 +43,10 @@
     "hus-stang-2": {"typ": "block", "namn": "Skivstång", "pos": [62, 1.25, -65.7], "rot": 0, "storlek": [2.2, 0.12, 0.12], "farg": "#c7c7c7"},
     "hus-bank-3": {"typ": "block", "namn": "Träningsbänk", "pos": [68, 0.1, -65], "rot": 0, "storlek": [0.6, 0.5, 1.8], "farg": "#2f2f33"},
     "hus-stang-3": {"typ": "block", "namn": "Skivstång", "pos": [68, 1.25, -65.7], "rot": 0, "storlek": [2.2, 0.12, 0.12], "farg": "#c7c7c7"},
-    "restaurangen": {"typ": "hus", "namn": "Restaurangen", "pos": [-19, 0.08, -39], "rot": 0, "storlek": [18, 5.5, 13], "farg": "#c9b48a", "textur": "plank", "skylt": true, "typsnitt": "Georgia", "skyltfarg": "#fff4d6"},
+    "restaurangen": {"typ": "hus", "namn": "Restaurangen", "pos": [-19, 0, -39], "rot": 0, "storlek": [18, 5.5, 13], "farg": "#c9b48a", "textur": "plank", "skylt": true, "typsnitt": "Georgia", "skyltfarg": "#fff4d6", "fonster": {"alpha": 0.22}},
     "rest-bord": {"typ": "block", "namn": "Bord", "pos": [-19, 0, -40], "rot": 0, "storlek": [2.2, 0.8, 1.2], "farg": "#554d34"},
     "rest-figur-1": {"typ": "figur", "namn": "Figur 1", "pos": [-20.9, 0.18, -40], "rot": 90, "storlek": [1, 1.8, 1], "farg": "#e4219c"},
-    "rest-figur-2": {"typ": "figur", "namn": "Figur 2", "pos": [-17.1, 0.18, -40], "rot": -90, "storlek": [1, 1.8, 1], "farg": "#8a3d3d"},
+    "rest-figur-2": {"typ": "figur", "namn": "Figur 2", "pos": [-17.1, 0.18, -40], "rot": -90, "storlek": [1, 1.8, 1], "farg": "#8a3d3d", "tillbehor": {"halsband": "#e8b923"}},
     "rest-scen": {"typ": "scen", "namn": "Scen: hovmästaren", "pos": [-19, 0.18, -38.5], "rot": 0, "storlek": [11, 0.1, 11], "farg": "#ffd23f", "dialog": "hovmastaren"},
     "rest-bord-2": {"typ": "block", "namn": "Bord", "pos": [-24.5, 0.18, -36.5], "rot": 0, "storlek": [1.6, 0.8, 1.6], "farg": "#f2efe6"},
     "rest-bord-3": {"typ": "block", "namn": "Bord", "pos": [-13.5, 0.18, -36.5], "rot": 0, "storlek": [1.6, 0.8, 1.6], "farg": "#f2efe6"},
@@ -191,6 +191,6 @@
     "lykta-torget-2": {"typ": "lykta", "namn": "Torgets lykta", "pos": [9, 0.14, -9], "rot": -45, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"},
     "lykta-torget-3": {"typ": "lykta", "namn": "Torgets lykta", "pos": [-9, 0.14, 9], "rot": 135, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"},
     "lykta-torget-4": {"typ": "lykta", "namn": "Torgets lykta", "pos": [9, 0.14, 9], "rot": -135, "storlek": [0.3, 4.8, 0.3], "farg": "#33363b"},
-    "rest-armatur": {"typ": "armatur", "namn": "Lysrör", "pos": [-19, 3.6, -39], "rot": 0, "storlek": [6, 1.98, 0.4], "farg": "#2b2d31", "ljusfarg": "#fff1d6", "ljusstyrka": 5}
+    "rest-armatur": {"typ": "armatur", "namn": "Lysrör", "pos": [-19.08, 4.15, -38.92], "rot": -360, "storlek": [3.38, 1.48, 0.35], "farg": "#2b2d31", "ljusfarg": "#18abbf", "ljusstyrka": 5}
   }
 }

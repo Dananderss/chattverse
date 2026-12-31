@@ -7,7 +7,7 @@ export const skriver = () => ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.a
 
 export class Spelare {
   constructor(kamera, duk, varld) {
-    Object.assign(this, { kamera, duk, varld, flyger: false, aktiv: false, fart: 0, pos: new THREE.Vector3(), vrid: 0, lut: 0, pa: false });
+    Object.assign(this, { kamera, duk, varld, flyger: false, aktiv: false, fart: 0, pos: new THREE.Vector3(), hast: new THREE.Vector3(), vrid: 0, lut: 0, pa: false });
     this.tangent = new Set();
     kamera.rotation.order = 'YXZ';
     addEventListener('keydown', e => { if (!skriver() && !e.ctrlKey && !this.sparr) this.tangent.add(e.code); });
@@ -29,7 +29,7 @@ export class Spelare {
     this.vrid -= dx * 0.0022;
     this.lut = THREE.MathUtils.clamp(this.lut - dy * 0.0022, -1.55, 1.55);
   }
-  stallTill(pos, vrid) { this.pos.fromArray(pos); this.vrid = THREE.MathUtils.degToRad(vrid || 0); this.lut = 0; this.fart = 0; }
+  stallTill(pos, vrid) { this.pos.fromArray(pos); this.vrid = THREE.MathUtils.degToRad(vrid || 0); this.lut = 0; this.fart = 0; this.hast.set(0, 0, 0); }
 
   uppdatera(dt) {
     const t = this.tangent, ner = c => t.has(c) ? 1 : 0;
@@ -39,8 +39,10 @@ export class Spelare {
     if (r.lengthSq()) r.normalize();
     const g = this.varld.data.granser;
     if (this.flyger) {
-      r.applyEuler(new THREE.Euler(this.lut, this.vrid, 0, 'YXZ')); r.y += ner('Space') - ner('KeyX');
-      this.pos.addScaledVector(r, dt * (snabb ? 60 : 18));
+      r.applyEuler(new THREE.Euler(this.lut, this.vrid, 0, 'YXZ')).multiplyScalar(snabb ? 60 : 18);
+      r.y += (ner('Space') - ner('KeyX')) * (snabb ? 16 : 5);   // upp och ner går lugnare än framåt
+      this.hast.lerp(r, 1 - Math.exp(-dt * 9)); if (!r.lengthSq() && this.hast.lengthSq() < 1e-4) this.hast.set(0, 0, 0);   // mjuk start och mjukt stopp
+      this.pos.addScaledVector(this.hast, dt);
       this.pos.y = THREE.MathUtils.clamp(this.pos.y, -OGON + 0.3, 200);
     } else if (this.aktiv) {
       r.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.vrid).multiplyScalar(dt * (snabb ? 10 : 4.5));

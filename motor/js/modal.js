@@ -1,5 +1,6 @@
 // Blenders sätt att flytta (G), vrida (R) och ändra storlek (F): musen styr direkt, utan att man håller ner något.
 // X, Y och Z låser en axel, siffror anger ett exakt värde, Shift ger precision, Ctrl växlar rutnätet.
+// Med Fäst mot ytor följer objektet pekaren och ställer sig på det som finns under den.
 // Z är uppåt, som i Blender. I filen är höjden det mittersta talet och Blenders Y är minus det sista.
 import * as THREE from 'three';
 import { visaTal, lasTal } from './falt.js';
@@ -32,6 +33,7 @@ export class Modal {
   dra(dx, dy, e) {
     const n = this.nu, k = this.bygg.kamera, fin = e.shiftKey ? 0.1 : 1, p = new THREE.Vector3(...n.o.pos), mitt = this.skarm(p);
     n.ctrl = e.ctrlKey; n.fin = e.shiftKey;
+    n.yta = n.vad === 'flytta' && n.axel === null && document.getElementById('ytfaste').checked ? this.bygg.motYta(e) : null;
     if (n.vad === 'flytta') {
       const perPixel = 2 * k.position.distanceTo(p) * Math.tan(THREE.MathUtils.degToRad(k.fov / 2)) / innerHeight, v = k.rotation.y;
       if (n.axel === null) {   // längs marken, åt det håll musen rör sig
@@ -67,6 +69,7 @@ export class Modal {
     const { vad, o, axel, mal, skrivet, ctrl, fin } = this.nu, tal = lasTal(skrivet.replace(/^-$/, '')), fast = document.getElementById('rutnat').checked !== !!ctrl;
     const runt = (x, steg) => fast ? Math.round(x / steg) * steg : x, r = (x, n = 100) => Math.round(x * n) / n, skriv = Number.isFinite(tal);
     if (vad === 'flytta') {
+      if (this.nu.yta && !skriv) return { pos: this.nu.yta };
       const pos = [...o.pos], s = fin ? 0.05 : 0.5;
       if (skriv) { const a = axel ?? 0; pos[ORD[a]] = r(o.pos[ORD[a]] + tal * TECKEN[a]); }
       else for (let i = 0; i < 3; i++) if (mal.getComponent(i)) pos[i] = r(o.pos[i] + runt(mal.getComponent(i), s));
@@ -80,7 +83,7 @@ export class Modal {
     const n = this.nu, b = this.bit(), axel = n.axel === null ? '' : ` ${'XYZ'[n.axel]}`; n.bit = b;
     this.bygg.forhandsvisa(b);
     const text = b.pos ? ORD.map((i, a) => `${'XYZ'[a]} ${visaTal((b.pos[i] - n.o.pos[i]) * TECKEN[a])}`).join('   ') : b.storlek ? b.storlek.map(x => visaTal(x)).join(' × ') : `${visaTal(b.rot, 1)}°`;
-    this.text = `${NAMN[n.vad]}${axel}: ${n.skrivet ? `[${n.skrivet}]  ` : ''}${text}`;
+    this.text = `${NAMN[n.vad]}${axel}${n.yta ? ' mot ytan' : ''}: ${n.skrivet ? `[${n.skrivet}]  ` : ''}${text}`;
   }
   slut(behall) {
     const n = this.nu, b = this.bygg; if (!n) return;

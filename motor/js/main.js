@@ -33,7 +33,7 @@ let igang = false;
 const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = spelare.aktiv = true; $('start').hidden = true; las(); }
 function byggLage(pa) {
-  igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; bygg.vaxla(pa); maklare.byggLage(pa);
+  igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; spelare.hast.set(0, 0, 0); bygg.vaxla(pa); maklare.byggLage(pa);
   if (pa) document.exitPointerLock?.(); else { spelare.pos.y = Math.min(spelare.pos.y, 60); las(); }
 }
 $('ga').onclick = gaIn;
@@ -41,7 +41,7 @@ $('stang').onclick = () => byggLage(false);
 duk.addEventListener('click', () => { if (igang && !spelare.flyger && document.pointerLockElement !== duk) las(); });
 addEventListener('keydown', e => {
   if (skriver()) return;
-  if (e.code === 'Tab') { e.preventDefault(); byggLage(!spelare.flyger); }
+  if (e.code === 'Tab' && !(e.shiftKey && spelare.flyger)) { e.preventDefault(); byggLage(!spelare.flyger); }
   if (e.code === 'Space' && igang) e.preventDefault();
   if (e.code === 'KeyE' && !e.repeat && igang && !spelare.flyger) dialog.tryck();
   if (e.code === 'KeyQ' && !e.repeat && igang) dialog.pausa();
