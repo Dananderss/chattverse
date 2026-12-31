@@ -1,10 +1,10 @@
-// Fliken Skapa hos Mäklaren: beställ en textur eller bild av ComfyUI, prova den i världen och godkänn.
+// Fliken Skapa hos Mäklaren: beställ en textur eller bild. Beställningen väntar tills Dan ber Claude rita den i
+// projektet. Sedan kan man prova bilden i världen och godkänna den.
 import * as THREE from 'three';
 import { hamta } from './varld.js';
 
 const $ = id => document.getElementById(id);
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
-export const BILDORD = /textur|tapet|mönst|tyg|\bduk|affisch|tavla|\bbild|målning|kakel|väggar/i;
 const UTAN = ['lykta', 'scen', 'skarm'];   // har ingen egen textur
 
 export class Skapa {
@@ -15,26 +15,23 @@ export class Skapa {
       const id = this.bygg.id; if (await this.bestall(t, $('skapasort').value, id ? { id, namn: this.varld.objekt[id].namn } : null)) $('skapatext').value = '';
     };
     $('skapatext').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('skapaform').requestSubmit(); } };
-    this.galler();
+    $('skapaknapp').textContent = 'Beställ'; this.galler();
   }
   galler() { const o = this.varld.objekt[this.bygg.id]; $('skapagaller').textContent = o ? `Till det markerade: ${o.namn}` : 'Inget är markerat. Du kan sätta bilden på något senare.'; }
 
   async bestall(text, sort = 'textur', objekt = null) {
     try { await hamta('/api/skapa', { text, sort, objekt: objekt && { id: objekt.id, namn: objekt.namn } }); }
     catch (e) { this.varld.sagTill(e.message, 6000); return false; }
-    this.maklare.flik('skapa'); this.maklare.hamtaPoster(); return true;
+    this.varld.sagTill('Beställningen är sparad. Den ritas när du ber Claude om det i projektet.', 6000); this.maklare.flik('skapa'); this.maklare.hamtaPoster(); return true;
   }
   async hamta() {
     clearTimeout(this.tid);
     let d; try { d = await hamta('/api/skapat'); } catch (e) { $('skapastatus').textContent = e.message; return; }
-    const ritade = this.ritar; this.poster = d.poster; this.ritar = d.status.lage === 'ritar' ? d.status.id : null;
-    const vantar = this.poster.filter(p => p.lage === 'klar').length;
-    document.querySelector('[data-flik=skapa]').textContent = vantar ? `Skapa (${vantar})` : 'Skapa';
-    $('skapaknapp').disabled = !!this.ritar; $('skapastatus').textContent = this.ritar ? `${d.status.text}. Det brukar ta ungefär en minut.` : '';
-    if (ritade && ritade !== this.ritar) {
-      const p = this.poster.find(x => x.id === ritade);
-      this.varld.sagTill(p?.lage === 'klar' ? `${p.titel} är klar. Titta under Skapa hos Mäklaren.` : p?.fel ?? 'Bilden blev inte klar', 6000); this.maklare.hamtaPoster();
-    }
+    this.poster = d.poster; this.ritar = d.status.lage === 'ritar';
+    const klara = this.poster.filter(p => p.lage === 'klar').map(p => p.id), nya = this.klara && klara.filter(id => !this.klara.includes(id)); this.klara = klara;
+    document.querySelector('[data-flik=skapa]').textContent = klara.length ? `Skapa (${klara.length})` : 'Skapa';
+    $('skapastatus').textContent = this.ritar ? d.status.text : 'Det du beställer sparas och väntar. Bilden ritas när du ber Claude om det i projektet.';
+    if (nya?.length) { this.varld.sagTill(`${this.poster.find(p => p.id === nya[0]).titel}${nya.length > 1 ? ` och ${nya.length - 1} till` : ''} är klar. Titta under Skapa hos Mäklaren.`, 6000); this.maklare.hamtaPoster(); }
     const nyckel = JSON.stringify([this.ritar, this.poster]); if (nyckel !== this.nyckel) { this.nyckel = nyckel; this.rita(); }
     if (this.ritar) this.tid = setTimeout(() => this.hamta(), 1500);
   }
@@ -75,19 +72,23 @@ export class Skapa {
   async svara(p, val, text = '') { this.slutaProva(); try { await hamta('/api/skapat', { id: p.id, val, text }); } catch (e) { this.varld.sagTill(e.message, 6000); } this.hamta(); }
 
   rita() {
-    const synliga = this.poster.filter(p => p.lage !== 'ratad' && p.id !== this.ritar);
-    $('skapakort').replaceChildren(...(synliga.length || this.ritar ? synliga.map(p => this.kort(p)) : [el('p', { className: 'svag', textContent: 'Markera något i världen och skriv vad du vill ha. Bilden ritas på din egen dator.' })]));
+    const synliga = this.poster.filter(p => p.lage !== 'ratad');
+    $('skapakort').replaceChildren(...(synliga.length ? synliga.map(p => this.kort(p)) : [el('p', { className: 'svag', textContent: 'Markera något i världen och skriv vad du vill ha.' })]));
   }
   kort(p) {
     const k = el('article', { className: 'kort' }, el('b', { textContent: p.titel })), knapp = (textContent, onclick, mer) => el('button', { type: 'button', textContent, onclick, ...mer });
-    if (p.lage === 'fel') { k.append(el('p', { textContent: p.fel }), el('div', { className: 'val' }, knapp('Försök igen', () => this.svara(p, 'gor_om')), knapp('Ta bort', () => this.svara(p, 'rata')))); return k; }
+    if (p.lage === 'bestalld' || p.lage === 'ritar') {
+      k.append(el('p', { textContent: `”${p.onskan}”${p.objekt ? ` Till: ${p.objekt.namn}.` : ''}` }), el('p', { className: 'svag', textContent: p.lage === 'ritar' ? 'Ritas nu.' : 'Väntar på att du ber Claude rita den i projektet.' }));
+      if (p.lage === 'bestalld') k.append(el('div', { className: 'val' }, knapp('Ta bort', () => this.svara(p, 'rata')))); return k;
+    }
+    if (p.lage === 'fel') { k.append(el('p', { textContent: p.fel }), el('div', { className: 'val' }, knapp('Beställ igen', () => this.svara(p, 'gor_om')), knapp('Ta bort', () => this.svara(p, 'rata')))); return k; }
     const bild = el('div', { className: `upprepad${p.sort === 'bild' ? ' hel' : ''}`, role: 'img', ariaLabel: p.titel }); bild.style.backgroundImage = `url(/api/skapat/${p.id}.png)`;
     k.append(bild, el('p', { className: 'svag', textContent: `”${p.onskan}”${p.sort === 'textur' ? ' Visas upprepad två gånger två.' : ''}` }));
     if (p.lage === 'godkand') { k.append(el('p', { className: 'svaret', textContent: `Godkänd, texturen heter ${p.textur}` }), el('div', { className: 'val' }, knapp('Sätt på det markerade', () => this.bygg.id ? this.godkann(p, true) : this.varld.sagTill('Markera först något')))); return k; }
     const provas = this.provar?.p.id === p.id, t = el('input', { placeholder: 'Ändra något? Till exempel: mindre mönster', ariaLabel: 'Ändring' });
     k.append(el('div', { className: 'val' }, provas ? knapp('Sluta prova', () => this.slutaProva()) : knapp('Prova i världen', () => this.prova(p)),
       knapp('Godkänn och sätt på', () => this.mal(p) || provas ? this.godkann(p, true) : this.varld.sagTill('Markera först något'), { className: 'pa' }), knapp('Bara spara', () => this.godkann(p, false))),
-      t, el('div', { className: 'val' }, knapp('Gör om', () => this.svara(p, 'gor_om', t.value)), knapp('Rata', () => this.svara(p, 'rata'))));
+      t, el('div', { className: 'val' }, knapp('Beställ ändringen', () => this.svara(p, 'gor_om', t.value)), knapp('Rata', () => this.svara(p, 'rata'))));
     return k;
   }
 }

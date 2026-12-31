@@ -96,16 +96,25 @@ Ett hus kan ha en egen yta på insidan. Markera huset och välj färg, textur oc
 
 ## Skapa texturer
 
-Markera något, öppna Mäklaren och välj "Skapa". Skriv vad du vill ha, på svenska. Gemma skriver beställningen och
-ComfyUI ritar på din egen dator. Det tar ungefär en minut, och under tiden kan Mäklaren inte svara.
+Markera något, öppna Mäklaren och välj "Skapa". Skriv vad du vill ha, på svenska. Beställningen sparas under Skapa och
+i Mäklarens logg och väntar där. Be Claude om bilderna i projektet, så ritas de med ComfyUI på din egen dator. Under
+tiden kan Mäklaren inte svara, eftersom båda inte får plats på grafikkortet. Panelen visar varför.
 
 - "Prova i världen" visar bilden på objektet utan att spara något.
 - "Godkänn och sätt på" sparar den som textur. Ctrl+Z tar bort den från objektet igen.
-- "Gör om" ritar en ny. Skriv gärna vad som ska ändras.
+- "Beställ ändringen" sparar en ny beställning. Skriv vad som ska ändras.
+
+Lägg gärna förlagor i `../privat/referenser`. Claude tittar där innan något ritas eller byggs.
 
 Kräver ComfyUI Desktop, som inte behöver vara öppet. Allt sparas i `../privat/skapat`, och godkända texturer i
 `texturer/ai-*.png`. Inget av det följer med till GitHub, så den som hämtar koden därifrån ser ytan utan textur.
-Bara Dan kan beställa, inte gästen.
+Bara Dan kan beställa, inte gästen. `python comfy.py` beskriver kommandona som ritar.
+
+## Privata objekt
+
+Kryssa i "Privat" under "Skylt och kategori" för objekt som visar verkliga personer. De sparas i
+`../privat/varld.json` och kommer aldrig med till GitHub. Motorn gör det själv när ett objekt innehåller ett ord ur
+listan `"ord"` i den filen. Kör `python privatvarld.py` före en commit för att kontrollera `varld.json`.
 
 ## Volym
 

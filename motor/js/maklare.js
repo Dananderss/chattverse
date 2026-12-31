@@ -4,7 +4,7 @@ import { hamta } from './varld.js';
 import { HUMOR } from './replik.js';
 import { skriver } from './spelare.js';
 import { rader as chattrader } from './arkiv.js';
-import { Skapa, BILDORD } from './skapa.js';
+import { Skapa } from './skapa.js';
 
 const $ = id => document.getElementById(id);
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
@@ -13,6 +13,7 @@ const SVARAT = { godkant: 'Godkänt', ja_och: 'Ja, och', nej_men: 'Nej, men', ka
 const avSpelare = p => p.typ === 'meddelande' && p.fran !== 'Claude';   // skrivet av Dan eller en gäst
 const sist = p => p.svar.at(-1);
 
+const LAGE_NU = { vantar: 'Väntar', pagar: 'Pågår', byggt: 'Byggt', nej: 'Blir inte av' };
 export class Maklare {
   constructor({ scen, kamera, varld, spelare, himmel, dialog, bygg, foto }) {
     Object.assign(this, { scen, kamera, varld, spelare, himmel, dialog, bygg, foto, poster: [], historik: [], oppen: false, star: false });
@@ -155,9 +156,6 @@ export class Maklare {
       if (r.onskemal) {
         const p = r.onskemal, rad = el('p', { className: 'svag', textContent: `Sparat till Claude som ${p.id}${p.objekt ? `, om ${p.objekt.namn}` : ''}: ${p.rubrik} ` });
         rad.append(el('button', { textContent: 'Ta tillbaka', onclick: async e => { e.target.disabled = true; try { await hamta('/api/svar', { id: p.id, val: 'tillbaka' }); rad.textContent = `${p.id} är tillbakadraget.`; this.hamtaPoster(); } catch (f) { e.target.disabled = false; this.varld.sagTill(f.message, 6000); } } }));
-        if (!this.gast && BILDORD.test(text)) rad.append(' ', el('button', { textContent: 'Skapa bilden själv', title: 'Mäklaren ritar den med ComfyUI', onclick: async e => {
-          e.target.disabled = true; if (!await this.skapa.bestall(text, 'textur', p.objekt)) { e.target.disabled = false; return; }
-          try { await hamta('/api/svar', { id: p.id, val: 'tillbaka' }); rad.textContent = `Mäklaren ritar. ${p.id} är tillbakadraget.`; } catch (f) { this.varld.sagTill(f.message, 6000); } } }));
         ruta.append(rad);
       }
       if (r.post) { this.poster.push(r.post); ruta.append(this.kort(r.post)); this.ritaLista(); }
@@ -193,7 +191,9 @@ export class Maklare {
     const rita = andra => {
       k.replaceChildren(el('b', { textContent: `${p.id} ${p.rubrik}` }), el('p', { textContent: p.text }));
       if (p.objekt) k.append(el('p', { className: 'svag', textContent: `Gäller ${p.objekt.namn} (${p.objekt.id})` }));
-      if (p.hanterat) k.append(el('p', { className: 'svaret', textContent: `Klart: ${p.hanterat}` }));
+      const lage = LAGE_NU[p.lage_nu];   // vad Claude har gjort med posten
+      if (lage || p.claude) k.append(el('p', { className: 'svaret', textContent: `Claude: ${[lage?.toLowerCase(), p.claude].filter(Boolean).join('. ')}` }));
+      else if (p.hanterat) k.append(el('p', { className: 'svaret', textContent: `Klart: ${p.hanterat}` }));
       if (p.varfor) k.append(el('p', { className: 'svag', textContent: p.varfor }));
       if (p.bild) k.append(el('img', { src: `/media/bilder/${encodeURIComponent(p.bild)}`, loading: 'lazy', alt: 'Bild från motorn' }));
       k.append(el('p', { className: 'svag', textContent: `${p.fran}, ${p.tid}` }));
@@ -218,7 +218,10 @@ export class Maklare {
     rita(false); return k;
   }
   ritaLista() {
-    const f = $('mfilter').value, passar = p => f === 'alla' || (f === 'vantar' ? !p.svar.length && !avSpelare(p) : f === 'dan' ? avSpelare(p) : sist(p)?.val === f);
+    // Filtren för Claudes status visas först när någon post har en.
+    if (!$('mfilter').querySelector('optgroup') && this.poster.some(p => LAGE_NU[p.lage_nu]))
+      $('mfilter').append(el('optgroup', { label: 'Hos Claude' }, ...Object.entries(LAGE_NU).map(([v, namn]) => new Option(namn, `nu:${v}`))));
+    const f = $('mfilter').value, passar = p => f === 'alla' || (f.startsWith('nu:') ? p.lage_nu === f.slice(3) : false) || (f === 'vantar' ? !p.svar.length && !avSpelare(p) : f === 'dan' ? avSpelare(p) : sist(p)?.val === f);
     const v = this.poster.filter(passar).reverse();
     $('mkort').replaceChildren(...(v.length ? v.map(p => this.kort(p)) : [el('p', { className: 'svag', textContent: 'Inget här än.' })]));
   }
