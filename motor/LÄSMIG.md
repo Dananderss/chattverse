@@ -65,6 +65,11 @@ Motorn fungerar även utan: `python server.py --utan-gemma`. En annan modell vä
 - Säg vad du vill ändra, så sparas önskemålet i loggen med det objekt som det gäller.
 - "Till Claude" sparar texten i loggen. Inget skickas automatiskt.
 
+- Mäklaren minns vad du gillar, ratar och berättar, och hur du vill att den ska vara. Svaren på förslagen
+  hamnar där av sig själva. "Kom ihåg att ..." sparar orden precis som de är. Fliken "Minne" visar allt och går
+  att ändra, liksom filen `MINNE.md`. Blir minnet längre än ungefär 5000 tecken läses inte de äldsta raderna.
+- Tidigare samtal sparas i `samtal.jsonl`, och de tio senaste visas när du kommer tillbaka.
+
 Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att ändra i, och `bilder`.
 
 ## Volym

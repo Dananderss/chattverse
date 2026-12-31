@@ -24,6 +24,7 @@ export class Maklare {
     $('mtext').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('mform').requestSubmit(); } };
     $('mclaude').onclick = () => { const t = $('mtext').value.trim(); if (!t) { $('mtext').focus(); return this.varld.sagTill('Skriv först vad Claude ska få veta'); } this.tillClaude(t).then(ok => { if (ok) $('mtext').value = ''; }); };
     document.querySelectorAll('[data-flik]').forEach(b => { b.onclick = () => this.flik(b.dataset.flik); });
+    $('minnestext').oninput = () => this.ritaMinne(); $('minnesspara').onclick = () => this.sparaMinne();
     $('mfilter').onchange = () => this.ritaLista();
     addEventListener('keydown', e => {
       if (!bygg.pa || skriver() || e.ctrlKey) return;
@@ -35,7 +36,14 @@ export class Maklare {
 
   get ovantade() { return this.poster.filter(p => !p.svar.length && p.fran !== 'Dan'); }
   async hamtaPoster() {
-    try { const d = await hamta('/api/medhjalpare'); this.poster = d.poster; this.status = d.status; }
+    try { const d = await hamta('/api/medhjalpare'); this.poster = d.poster; this.status = d.status;
+      if (this.minne === undefined || $('minnestext').value === this.minne) $('minnestext').value = this.minne = d.minne;   // osparade ändringar får ligga kvar
+      if (!this.harSamtal) {   // fortsätt där förra samtalet slutade
+        this.harSamtal = true;
+        if (d.samtal.length) { for (const s of d.samtal) { this.inlagg('dan', s.dan); this.inlagg('maklaren', s.maklaren); } this.inlagg('notis', `Senast ni sågs: ${d.samtal.at(-1).tid}`); }
+        this.historik = d.samtal.slice(-3).flatMap(s => [{ fran: 'dan', text: s.dan }, { fran: 'maklaren', text: s.maklaren }]);
+      }
+      this.ritaMinne(); }
     catch (e) { this.status = { lage: 'av', text: `Loggen går inte att läsa: ${e.message}` }; }
     this.ritaStatus(); this.ritaLista();
   }
@@ -66,7 +74,7 @@ export class Maklare {
   }
   flik(f) {
     document.querySelectorAll('[data-flik]').forEach(b => b.classList.toggle('pa', b.dataset.flik === f));
-    $('msamtal').hidden = f !== 'samtal'; $('mlista').hidden = f !== 'forslag';
+    $('msamtal').hidden = f !== 'samtal'; $('mlista').hidden = f !== 'forslag'; $('mminne').hidden = f !== 'minne';
   }
   // Ställer Mäklaren på marken framför kameran, vänd mot Dan.
   stallHar() {
@@ -78,7 +86,15 @@ export class Maklare {
     const mark = s.intersectObject(this.varld.rot, true)[0]; if (mark && mark.distance < 4) p.y = mark.point.y;   // finns ingen mark nära får han sväva
     this.figur.position.copy(p); this.figur.rotation.y = Math.atan2(k.x - p.x, k.z - p.z); this.figur.updateMatrixWorld(true);
   }
-  // Dra honom dit han ska stå. Han landar på det som finns under pekaren, till exempel ett bord eller golvet.
+  ritaMinne() { const andrat = $('minnestext').value !== this.minne; $('minnesstatus').textContent = andrat ? 'Inte sparat' : 'Finns i MINNE.md'; $('minnesspara').disabled = !andrat; }
+  async sparaMinne() {
+    try {
+      const r = await hamta('/api/minne', { text: $('minnestext').value, fore: this.minne });
+      if (r.konflikt !== undefined) { this.minne = r.konflikt; this.ritaMinne(); $('minnesstatus').textContent = 'Minnet har ändrats på annat håll. Spara igen för att ersätta det.'; return; }
+      this.minne = $('minnestext').value = r.minne; this.ritaMinne();
+    } catch (e) { $('minnesstatus').textContent = `Inte sparat: ${e.message}`; }
+  }
+  // Dra Mäklaren dit den ska stå. Den landar på det som finns under pekaren, till exempel ett bord eller golvet.
   taTag(e) {
     if (!this.oppen) return false;
     const s = this.bygg.straleFran(e), t = s.intersectObject(this.figur, true)[0], skymd = s.intersectObject(this.varld.rot, true).find(x => x.object.name !== 'byggmarke');
@@ -126,6 +142,10 @@ export class Maklare {
       this.historik.push({ fran: 'dan', text: text || 'Föreslå något.' }, { fran: 'maklaren', text: r.svar }); this.historik = this.historik.slice(-6);
       const ruta = this.inlagg('maklaren', r.svar);
       if (r.kallor.length) ruta.append(this.kallor(r.kallor));
+      for (const m of r.minns) {
+        const rad = el('p', { className: 'svag', textContent: `Lägger på minnet: ${m.slice(2).replace(/ \([\d-]+\)$/, '')} ` });
+        rad.append(el('button', { textContent: 'Glöm', onclick: async () => { try { await hamta('/api/glom', { rad: m }); rad.textContent = 'Glömt.'; this.hamtaPoster(); } catch (f) { this.varld.sagTill(f.message, 6000); } } })); ruta.append(rad);
+      }
       if (r.onskemal) {
         const p = r.onskemal, rad = el('p', { className: 'svag', textContent: `Sparat till Claude som ${p.id}${p.objekt ? `, om ${p.objekt.namn}` : ''}: ${p.rubrik} ` });
         rad.append(el('button', { textContent: 'Ta tillbaka', onclick: async e => { e.target.disabled = true; try { await hamta('/api/svar', { id: p.id, val: 'tillbaka' }); rad.textContent = `${p.id} är tillbakadraget.`; this.hamtaPoster(); } catch (f) { e.target.disabled = false; this.varld.sagTill(f.message, 6000); } } }));
@@ -182,7 +202,7 @@ export class Maklare {
         return;
       }
       const svara = async (val, kommentar) => {
-        try { Object.assign(p, await hamta('/api/svar', { id: p.id, val, kommentar })); rita(false); const i = this.poster.findIndex(x => x.id === p.id); if (i >= 0) this.poster[i] = p; this.ritaStatus(); if (!$('msamtal').hidden) this.ritaLista(); }
+        try { Object.assign(p, await hamta('/api/svar', { id: p.id, val, kommentar })); rita(false); const i = this.poster.findIndex(x => x.id === p.id); if (i >= 0) this.poster[i] = p; this.hamtaPoster(); if (!$('msamtal').hidden) this.ritaLista(); }
         catch (e) { this.varld.sagTill(`Svaret sparades inte: ${e.message}`, 6000); }
       };
       if (p.typ !== 'forslag') { k.append(el('button', { textContent: 'Markera som läst', onclick: () => svara('last', '') })); return; }

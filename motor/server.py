@@ -194,7 +194,8 @@ class Svar(BaseHTTPRequestHandler):
                     k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
                     for k, v in e["media"].items()}})
             elif vag == "/api/medhjalpare":
-                self.skicka(200, {"status": medhjalpare.status, "poster": medhjalpare.las_poster()})
+                self.skicka(200, {"status": medhjalpare.status, "poster": medhjalpare.las_poster(),
+                                  "minne": medhjalpare.las_minne(), "samtal": medhjalpare.las_samtal()})
             elif vag.startswith(("/media/chatt/", "/media/bilder/")):
                 mapp, namn = vag.split("/", 3)[2:]
                 fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER}[mapp] / Path(namn).name
@@ -235,6 +236,11 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.fraga(data))
             elif self.path == "/api/svar":
                 self.skicka(200, medhjalpare.svara(data["id"], data["val"], data.get("kommentar", "")))
+            elif self.path == "/api/minne":
+                self.skicka(200, medhjalpare.spara_minne(str(data["text"]), data["fore"]))
+            elif self.path == "/api/glom":
+                medhjalpare.glom(lambda rad: rad == data["rad"])
+                self.skicka(200, {"ok": True})
             elif self.path == "/api/till-claude":
                 self.skicka(200, medhjalpare.till_claude(data["text"], data.get("bild"), data.get("lage")))
             else:
