@@ -4,9 +4,17 @@ import * as THREE from 'three';
 import { avstand, inuti, mjuk, ytan } from './form.js';
 
 const PER_TEXTUR = 2, STEG = 0.45;
-const skala = o => { const p = o.punkter.map(([x, z]) => [x * o.storlek[0], z * o.storlek[2]]); return o.kantig ? p : mjuk(p, o.typ === 'flak', 12); };
+const minne = new WeakMap();   // kurvan räknas ut en gång för varje version av objektet
+const skala = o => { if (!minne.has(o)) { const p = o.punkter.map(([x, z]) => [x * o.storlek[0], z * o.storlek[2]]); minne.set(o, o.kantig ? p : mjuk(p, o.typ === 'flak', 12)); } return minne.get(o); };
 const lokalt = (o, x, z) => { const v = THREE.MathUtils.degToRad(o.rot || 0), a = x - o.pos[0], b = z - o.pos[2]; return [a * Math.cos(v) - b * Math.sin(v), a * Math.sin(v) + b * Math.cos(v)]; };
 // Ligger punkten i världen på den fria ytan?
+// Vägens mittlinje i världen, och vilken del av den en punkt ligger på: gata, trottoar eller null. En smal väg är en gångväg.
+export const mittlinje = o => { const v = THREE.MathUtils.degToRad(o.rot || 0); return skala(o).map(([x, z]) => [o.pos[0] + x * Math.cos(v) + z * Math.sin(v), o.pos[2] - x * Math.sin(v) + z * Math.cos(v)]); };
+export function gatudel(o, x, z) {
+  const b = (o.bredd ?? 6) / 2, t = o.trottoar ?? 0, [px, pz] = lokalt(o, x, z); if (Math.abs(px) > o.storlek[0] / 2 + b + t + 5 || Math.abs(pz) > o.storlek[2] / 2 + b + t + 5) return null;
+  const p = skala(o); let a = Infinity; for (let i = 1; i < p.length; i++) a = Math.min(a, avstand([px, pz], p[i - 1], p[i]));
+  return a > b + t ? null : a > b || b <= 1.75 ? 'trottoar' : 'gata';
+}
 export const paYtan = (o, x, z) => inuti(lokalt(o, x, z), skala(o));
 
 // Kanten runt en väg: ena sidan fram och andra sidan tillbaka.

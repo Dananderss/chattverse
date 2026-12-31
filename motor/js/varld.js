@@ -49,7 +49,7 @@ export class Varld {
   constructor(scen, sagTill) {
     this.rot = new THREE.Group(); scen.add(this.rot);
     this.sagTill = sagTill;
-    this.objekt = {}; this.grupper = new Map(); this.hinder = []; this.hal = []; this.skars = null;
+    this.objekt = {}; this.grupper = new Map(); this.hinder = []; this.hal = []; this.skars = null; this.byggnr = 0;
     this.texturer = new Map(); this.material = new Materialen(n => this.textur(n)); this.modeller = new Modeller(this);
     this.historik = []; this.framtid = []; this.ko = []; this.skickar = false;
     this.media = {}; this.dialoger = {}; this.dialogtext = {};
@@ -170,6 +170,7 @@ export class Varld {
 
   // ----------------------------------------------------------------- objekt
   satt(id, o, hal = true) {
+    this.byggnr++;
     const gammal = this.grupper.get(id);
     if (gammal) {
       gammal.traverse(x => {

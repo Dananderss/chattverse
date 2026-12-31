@@ -1,5 +1,6 @@
 // Byggläget: markera, flytta, vrida, ändra storlek och namn, lägga till och ta bort.
 import * as THREE from 'three';
+import { GOR, LJUD, andraLevande, besoksmal, levande, omraden, sitsar } from './liv.js';
 import { TransformControls } from '../lib/TransformControls.js';
 import { TYPER, TYPSNITT, FORMER, TANDNING, hamta } from './varld.js';
 import { FONSTER, FORVAL, STANDARD } from './material.js';
@@ -349,6 +350,16 @@ export class Bygg {
     if (o.typ === 'figur') barn.push(avsnitt('Figur', true, rad('Tröja', farg('farg', '#4b6a9b')), rad('Mönster', val('textur', texturer, 'Inget')), rad('Byxor', farg('byxfarg', BYXOR)), rad('Hud', farg('hud', HUD)),
       rad('Frisyr', val('frisyr', FRISYRER)), rad('Hårfärg', farg('harfarg', HAR)),
       ...Object.entries(TILLBEHOR).map(([k, [namn, std]]) => { const pa = !!o.tillbehor?.[k]; return el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: pa, onchange: e => satt(`tillbehor.${k}`, e.target.checked ? std : null) }), namn), ...(pa ? [farg(`tillbehor.${k}`, std)] : [])); })));
+    if (levande(o, id)) {
+      const lista = (k, alla, tomt) => { const e = el('select', { onchange: h => satt(k, h.target.value) }, el('option', { value: '', textContent: tomt }), ...alla.map(([v, n]) => el('option', { value: v, textContent: n }))); e.value = las(k) ?? ''; return e; };
+      const gor = o.liv?.gor, gar = GOR.indexOf(gor) === 0 || GOR.indexOf(gor) === 1, plats = this.varld.objekt[o.liv?.omrade];
+      barn.push(avsnitt('Liv', true, rad('Gör', val('liv.gor', GOR, 'Står på sin plats')),
+        ...(gar ? [rad('Område', lista('liv.omrade', omraden(this.varld), gor === GOR[0] ? 'Hela staden' : 'Runt sin plats')), ...(gor === GOR[1] && !plats || plats?.typ === 'hus' || plats?.typ === 'modell' ? [reglage('Hur långt bort', 'liv.radie', 10, 40)] : []), rad('Besöker ofta', lista('liv.besok', besoksmal(this.varld), 'Inget särskilt')), reglage('Fart', 'liv.fart', 1, 3), kryss('liv.vaggar', 'Vaggar'), kryss('liv.knarrar', 'Knarrar i stegen')] : []),
+        ...(gor === 'Sitter' ? [rad('Sitter på', lista('liv.sits', sitsar(this.varld), 'Närmaste bänk eller stol'))] : []),
+        ...(gor === GOR[3] ? [rad('Följer', lista('liv.foljer', andraLevande(this.varld, id), 'Välj figur')), el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.liv.koppel, onchange: e => satt('liv.koppel', e.target.checked ? '#7a2f24' : null) }), 'Koppel'), ...(o.liv.koppel ? [farg('liv.koppel', '#7a2f24')] : [])), reglage('Avstånd', 'liv.avstand', 1.5, 6)] : []),
+        rad('Ljud', val('liv.ljud', LJUD, 'Tyst')), ...(o.liv?.ljud || o.liv?.knarrar ? [reglage('Volym', 'liv.volym', 5, 10)] : []),
+        ...(o.liv ? [kryss('liv.ointresserad', 'Bryr sig inte om spelaren'), el('p', { className: 'svag', textContent: 'Lever när du lämnar byggläget. Här står den på sin plats.' })] : [])));
+    }
     if (o.typ === 'block') barn.push(avsnitt('Form', true, rad('Form', val('form', FORMER)),
       el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: !!o.duk, onchange: e => satt('duk', e.target.checked ? '#f4f1ea' : null) }), 'Duk'), ...(o.duk ? [farg('duk', '#f4f1ea')] : [])),
       ...(o.duk ? [rad('Dukens mönster', val('duktextur', texturer, 'Inget'))] : [])));

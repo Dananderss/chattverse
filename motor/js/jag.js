@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { hamta } from './varld.js';
 import { tal } from './falt.js';
+import { sving } from './liv.js';
 import { BYXOR, FLYG, FRISYRER, HAR, HUD, TILLBEHOR, byggFlyg } from './figur.js';
 
 const $ = id => document.getElementById(id), OGON = 1.65;
@@ -26,11 +27,7 @@ export class Kropp {
     const fart = this.forr && dt > 0 ? Math.min(12, Math.hypot(pos.x - this.forr.x, pos.z - this.forr.z) / dt) : 0; (this.forr ??= new THREE.Vector3()).copy(pos);
     this.gang += ((flyger ? 0 : Math.min(1, fart / 4.5)) - this.gang) * Math.min(1, dt * 10); this.fas += dt * (4 + fart * 1.3);
     const svang = Math.sin(this.fas) * 0.65 * this.gang;
-    for (const x of f.children) {
-      const l = x.userData.led;
-      if (l) { const v = svang * l.hall, a = l.y - l.langd / 2; x.rotation.x = v; x.position.set(x.position.x, l.y - Math.cos(v) * (l.y - a), -Math.sin(v) * (l.y - a)); }
-      x.visible = !flyger || x === topp || !!x.userData.huvud;
-    }
+    sving(f, svang); for (const x of f.children) x.visible = !flyger || x === topp || !!x.userData.huvud;
     this.flyg.visible = flyger;
     for (const x of this.flyg.children) { if (x.userData.snurr) x.rotation.y += dt * 22; if (x.userData.vinge) x.rotation.z = x.userData.vinge * (0.25 + Math.sin(performance.now() / 110) * 0.45); }
     f.traverse(x => { if (x.isMesh && x.userData.mat) { let del = x; while (del.parent !== f) del = del.parent; x.material = huvudlos && (del === topp || del.userData.huvud) ? OSYNLIG : x.userData.mat; } });

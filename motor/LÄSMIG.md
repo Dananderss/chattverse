@@ -140,6 +140,19 @@ och ligger i samma mapp. Gästen kommer inte åt kartan.
 - Formen ligger i `punkter` i världsfilen, som [x, z] från -0,5 till 0,5 av storleken. Panelen kan flytta, vrida och ändra
   storlek, men själva punkterna går ännu inte att dra i byggläget. `kantig` ger raka hörn. Koden ligger i `js/mark.js`.
 
+## Figurer som lever
+
+Under **Liv** i panelen väljer man vad en figur gör. Det sparas i fältet `liv`, och koden ligger i `js/liv.js`.
+
+- **Går längs gator** håller sig helst på trottoaren. **Går i ett område** stannar i ett hus, på en plats eller runt sin
+  egen plats. Den som står utanför ett valt hus går runt det, och den som står inne stannar inne.
+- **Besöker ofta** ger den utflyktsmål, till exempel allt i kategorin Skulpturer.
+- **Sitter** väljer närmaste bänk eller stol. **Följer någon** går i en annan figurs spår, med eller utan koppel.
+- Figurer stannar och vänder sig mot den som kommer nära, och tröttnar efter en stund.
+- Ljuden görs i webbläsaren och blir svagare med avståndet. Sjunger, hummar, grymtar, "hmm" och knarr i stegen.
+- Varje spelare ser sin egen version. I byggläget står alla på sin plats. Figurerna går inte i trappor.
+- Modeller i kategorierna Figurer, Karaktärer och Djur kan också ha liv, men deras ben rör sig inte.
+
 ## Under jord, våningar och hissar
 
 - **Rum under jord** är en sluten låda. Kryssa i vilka sidor som ska vara öppna. En öppen sida blir en öppning där den

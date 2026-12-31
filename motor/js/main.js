@@ -11,6 +11,7 @@ import { Jag } from './jag.js';
 import { Arkiv } from './arkiv.js';
 import { Uppslag } from './uppslag.js';
 import { Hissar } from './hiss.js';
+import { Liv } from './liv.js';
 import { Andra, Gastruta, byggfraga } from './gast.js';
 
 const $ = id => document.getElementById(id), duk = $('duk');
@@ -47,6 +48,7 @@ $('arkivknapp').onclick = () => arkiv.visa();
 const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn }); $('uppslagknapp').onclick = () => uppslag.visa(); $('uppslagsrad').hidden = !!jag.gast;
 maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };
 
+const liv = new Liv({ scen, varld, spelare, dialog, bygg }); varld.liv = liv;
 const hissar = new Hissar(varld, spelare); hissar.vidStang = maklare.vidStang;
 const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = andra.igang = spelare.aktiv = true; $('start').hidden = true; las(); }
@@ -76,7 +78,7 @@ addEventListener('keydown', e => {
 
 let forra = performance.now();
 function steg(dt) {
-  hissar.uppdatera(dt, igang); spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
+  hissar.uppdatera(dt, igang); spelare.uppdatera(dt); jag.uppdatera(dt, igang); andra.uppdatera(dt); liv.uppdatera(dt, igang); himmel.uppdatera(dt, kamera); kamera.updateMatrixWorld();
   dialog.uppdatera(dt, spelare.pos, igang && !spelare.flyger); manus.uppdatera(); if (hissar.tips && !dialog.nu) $('tips').textContent = hissar.tips;
   const t = himmel.tid; $('klocka').textContent = `${String(t | 0).padStart(2, '0')}.${String(t % 1 * 60 | 0).padStart(2, '0')}`;
   if (bygg.pa && document.activeElement !== $('tid')) $('tid').value = t;
