@@ -153,6 +153,24 @@ def togs_bort(fil, id_):
     return a["fore"] if a and a["efter"] is None else None
 
 
+def _ord(x):
+    """Alla texter i ett objekt, även fältens namn, utom färger."""
+    if isinstance(x, str):
+        return set() if re.fullmatch(r"#[0-9a-fA-F]{6}", x) else {x}
+    if isinstance(x, dict):
+        return set(x).union(*map(_ord, x.values()))
+    return set().union(*map(_ord, x)) if isinstance(x, list) else set()
+
+
+def ska_bli_privat(nu, efter, varld, borttaget):
+    """Flytta, färga och byta till en textur som redan används går bra i det publika. All annan text gör objektet privat."""
+    if efter is None or nu and nu.get("privat"):
+        return False
+    if nu is None:
+        return efter != borttaget
+    return not _ord(efter) <= _ord([o for o in varld.values() if not o.get("privat")])
+
+
 def stryk(fil, id_):
     """Glömmer ändringarna av objekten som har ångrats."""
     with LAS:

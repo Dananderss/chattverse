@@ -76,10 +76,11 @@ def andra(andringar, gasten=None):
     gjort, konflikter, privata = [], [], []
     with VARLDEN.las_:   # en i taget, så att det som antecknas är hur det verkligen var
         for a in andringar:
-            nu = VARLDEN.las()["objekt"].get(a["id"])
-            # Allt nytt från gästen blir privat, så att inget ur chatten hamnar på GitHub. Ångrar gästen en egen
-            # borttagning av något publikt är det inte nytt.
-            if nu is None and a["efter"] is not None and a["efter"] != gast.togs_bort(GASTBYGGE, a["id"]):
+            varld = VARLDEN.las()["objekt"]
+            nu = varld.get(a["id"])
+            # Nya objekt och ny text från gästen blir privata, så att inget ur chatten hamnar på GitHub. Ångrar gästen
+            # en egen borttagning av något publikt är det inte nytt.
+            if gast.ska_bli_privat(nu, a["efter"], varld, gast.togs_bort(GASTBYGGE, a["id"])):
                 a = {**a, "efter": {**a["efter"], "privat": True}}
                 privata.append({"id": a["id"], "nu": a["efter"]})   # webbläsaren behöver veta om det
             svar = VARLDEN.andra([a])

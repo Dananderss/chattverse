@@ -173,6 +173,19 @@ class Prov(unittest.TestCase):
         self.assertEqual(self.bygg("bord", None, BORD)[0], 200)
         self.assertEqual(publik()["bord"], BORD)
 
+    def test_ny_text_gor_ett_publikt_objekt_privat(self):
+        publik = lambda: json.loads((self.r / "motor/varld.json").read_text(encoding="utf-8"))["objekt"]
+        self.dan("/api/andra", {"andringar": [{"id": "skylt-5", "fore": None, "efter": BORD}]})
+        flyttad = {**BORD, "pos": [9, 0, 9], "farg": "#aabbcc"}
+        self.dan("/api/andra", {"andringar": [{"id": "skylt-6", "fore": None, "efter": {**BORD, "farg": "#000000"}}]})   # så att fältet farg är känt
+        self.assertEqual(self.bygg("skylt-5", BORD, flyttad)[1]["privata"], [])
+        self.assertEqual(publik()["skylt-5"], flyttad)
+        citat = {**flyttad, "namn": "Citat ur chatten"}
+        self.assertEqual(self.bygg("skylt-5", flyttad, citat)[1]["privata"], [{"id": "skylt-5", "nu": {**citat, "privat": True}}])
+        self.assertNotIn("skylt-5", publik())
+        self.dan("/api/gast", {"angra": "skylt-5"})
+        self.assertEqual(self.dan("/api/varld")[1]["objekt"]["skylt-5"]["namn"], "Bord")
+
     def test_gasten_kan_inte_ljuga_om_hur_det_var(self):
         """Annars skulle Dans "Ångra" bygga det som gästen påstår fanns där."""
         self.assertEqual(self.bygg("bord", {**BORD, "namn": "Falskt"}, BORD)[0], 200)
