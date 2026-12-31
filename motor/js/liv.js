@@ -7,7 +7,7 @@ import { mittlinje, paYtan } from './mark.js';
 import { kategori } from './kategori.js';
 
 export const GOR = ['Går längs gator', 'Går i ett område', 'Sitter', 'Följer någon'];
-export const LJUD = ['Hmm', 'Sjunger och hummar', 'Grymtar'];
+export const LJUD = ['Hmm', 'Sjunger och hummar', 'Grymtar', 'Pratljud'];
 const RUTA = 0.5, KROPP = 0.38, HINK = 8, TAK = 40000, VATTEN = /\b(hav|havet|vatten|vattnet|sjö|sjön|damm|dammen)\b/i;
 const grad = THREE.MathUtils.degToRad, slump = (a, b) => a + Math.random() * (b - a), runt = v => Math.atan2(Math.sin(v), Math.cos(v));
 export const levande = (o, id) => o.typ === 'figur' || (o.typ === 'modell' && /^(figurer|karaktärer|djur)$/i.test(kategori(o, id)));
@@ -173,6 +173,11 @@ class Rost {
   grymt(s) {   // ett eller två korta, låga läten i halsen
     const f = s.ton * 0.62; let t = 0; for (let n = Math.random() < 0.4 ? 2 : 1; n > 0; n--) { const l = slump(0.22, 0.45); this.ton(s, [t, l, f * slump(1, 1.15), f * slump(0.75, 0.88), 0.7], { dov: 420, rassel: slump(19, 27) }); t += l + 0.12; }
     return t;
+  }
+  pratljud(s) {   // en kort obegriplig fras, ett ljud per stavelse, med samma röst som dialogerna hade i den första versionen
+    const antal = Math.floor(slump(2, 11)), takt = slump(0.125, 0.16);
+    for (let i = 0; i < antal; i++) { const f = 105 * slump(0.9, 1.2); this.ton(s, [i * takt, 0.09, f, f, 0.25], { dov: 18000 }); }
+    return antal * takt;
   }
   knarr(s) { const f = slump(70, 95); this.ton(s, [0, slump(0.13, 0.2), f, f * slump(1.5, 2.1), 0.13], { dov: 1900, rassel: slump(38, 55) }); }
 }
@@ -383,13 +388,13 @@ export class Liv {
   // Ett läte. Ger hur länge det håller på, eller 0 om det inte är hämtat än.
   laten(s) {
     const { ljud } = s.liv, mapp = this.rost.mapp(s), l = mapp ? this.rost.spela(s, mapp) : null; if (l !== null) return l;
-    return ljud === LJUD[0] ? this.rost.hmm(s) : ljud === LJUD[1] ? this.rost.sang(s) : ljud === LJUD[2] ? this.rost.grymt(s) : null;
+    return ljud === LJUD[0] ? this.rost.hmm(s) : ljud === LJUD[1] ? this.rost.sang(s) : ljud === LJUD[2] ? this.rost.grymt(s) : ljud === LJUD[3] ? this.rost.pratljud(s) : null;
   }
   lat(s, dt, igang, a, dx, dz) {
     const { ljud, knarrar } = s.liv; if (!ljud && !knarrar && !this.rost.mapp(s)) return;
     const hors = ljud === LJUD[1] ? 20 : 14, k = Math.max(0, 1 - a / hors), v = this.spelare.vrid, prat = this.dialog.nu && !this.dialog.paus;
     // Nära öronen är allt lika starkt. Marken och taken släpper inte igenom mycket.
-    const volym = !igang || s.pratar || document.hidden ? 0 : k * k * (s.liv.volym ?? 5) / 10 * 0.5 * (prat ? 0.15 : 1) * (Math.abs(this.spelare.pos.y - s.g.position.y) > 2.7 ? 0.15 : 1);
+    const volym = !igang || s.pratar || s.tystTill > performance.now() / 1000 || document.hidden ? 0 : k * k * (s.liv.volym ?? 5) / 10 * 0.5 * (prat ? 0.15 : 1) * (Math.abs(this.spelare.pos.y - s.g.position.y) > 2.7 ? 0.15 : 1);
     this.rost.stall(s, volym, a < 0.5 ? 0 : THREE.MathUtils.clamp((dx * -Math.cos(v) + dz * Math.sin(v)) / a, -1, 1) * 0.8);
     if (volym <= 0) return;
     if (s.steg && knarrar) this.rost.knarr(s);

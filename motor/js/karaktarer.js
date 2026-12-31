@@ -3,6 +3,7 @@
 import { hamta } from './varld.js';
 import { levande } from './liv.js';
 import { mini, original } from './poster.js';
+import { anteckningarna, kallorna } from './uppslagslas.js';
 
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
 // Styckena i uppslagets text. Det som någon själv skriver om byter etikett, så att det inte längre står som Claudes förslag.
@@ -25,11 +26,11 @@ export function bildnummer(text) {   // "8005 till 8007, 17394 (affisch)"
 }
 
 export class Karaktarer {
-  constructor({ varld, bygg, uppslag, liv, spelare, arkiv }) {
-    Object.assign(this, { varld, bygg, uppslag, liv, spelare, arkiv, vald: null, visar: 'alla', bilder: new Map() });
+  constructor({ varld, bygg, uppslag, liv, spelare, arkiv, bara_las = false }) {
+    Object.assign(this, { bara_las, varld, bygg, uppslag, liv, spelare, arkiv, vald: null, visar: 'alla', bilder: new Map() });
     this.sok = el('input', { type: 'search', placeholder: 'Sök figur', ariaLabel: 'Sök figur', oninput: () => this.lista() });
     this.flikar = el('div', { className: 'val' }); this.kort = el('nav', { ariaLabel: 'Figurer' }); this.sida = el('section'); this.status = el('p', { className: 'svag' }); this.status.setAttribute('role', 'status');
-    this.ruta = el('dialog', { id: 'karaktarer' }, el('div', { className: 'rad' }, el('b', { textContent: 'Karaktärer' }), this.sok, this.status, el('button', { textContent: 'Ny karaktär', onclick: () => this.ny('Ny karaktär') }), el('button', { textContent: 'Stäng', onclick: () => this.ruta.close() })),
+    this.ruta = el('dialog', { id: 'karaktarer' }, el('div', { className: 'rad' }, el('b', { textContent: 'Karaktärer' }), this.sok, this.status, ...(bara_las ? [] : [el('button', { textContent: 'Ny karaktär', onclick: () => this.ny('Ny karaktär') })]), el('button', { textContent: 'Stäng', onclick: () => this.ruta.close() })),
       el('div', { className: 'karaktarsdelar' }, el('div', { className: 'roster' }, this.flikar, this.kort), this.sida));
     document.body.append(this.ruta); this.ruta.addEventListener('close', () => this.vidStang?.());
     const forr = varld.vidAndring; varld.vidAndring = () => { forr(); if (this.ruta.open) { this.lista(); this.ritaFiguren(); } };
@@ -91,17 +92,21 @@ export class Karaktarer {
       el('div', { className: 'karaktarshuvud' }, src ? el('img', { src, alt: f.namn }) : el('span', { className: 'tom', textContent: f.namn[0] }),
         el('div', {}, el('h3', { textContent: f.namn }), el('p', { className: 'svag', textContent: [this.lage(f), ...(p ? [p.plats.join(', '), p.tema.join(', ')] : [])].filter(Boolean).join(' · ') }), ...(f.saknas.length ? [el('p', { textContent: `Saknar ${f.saknas.join(', ')}.` })] : []), this.knappar(f)),
         el('div', { className: 'forlagor' }, ...f.nr.filter(n => this.bilder.has(n)).map(n => el('a', { href: original(this.bilder.get(n)), target: '_blank', title: `Bild ${n}, öppna i full storlek` }, el('img', { src: mini(this.bilder.get(n)), loading: 'lazy', alt: `Förlaga, bild ${n}` }))))),
-      ...(p ? [el('h4', { textContent: 'Kommentarer' }), this.uppslag.nyAnteckning(p, 'Vad ska ändras? Till exempel: längre hår och en mörkare rock.'), ...this.kommentarer(p),
+      ...(this.bara_las ? this.lassidan(f) : p ? [el('h4', { textContent: 'Kommentarer' }), this.uppslag.nyAnteckning(p, 'Vad ska ändras? Till exempel: längre hår och en mörkare rock.'), ...this.kommentarer(p),
         el('h4', { textContent: 'Lore' }), ...DELAR.map(stycke),
         // Bara uppslagets egna källor, som någon har valt ut. Här görs ingen egen sökning i chatten.
         el('h4', { textContent: `Omnämnd i chatten (${p.kallor.length})` }), ...p.kallor.map(k => el('div', { className: 'kalla' }, el('button', { type: 'button', textContent: k.tid || 'Utan tid', disabled: !k.tid, title: 'Läs i arkivet', onclick: () => this.arkiv.visaTid(k.tid) }), el('span', { textContent: k.text }))),
         ...(p.kallor.length ? [] : [el('p', { className: 'svag', textContent: 'Uppslaget har inga källor än.' })])] : [el('p', { className: 'svag', textContent: 'Figuren har inget uppslag än, så det finns ingen lore att läsa.' }), el('div', {}, el('button', { textContent: 'Skapa uppslag', onclick: () => this.ny(f.namn, f.modell) }))]),
       this.figurdel,
-      ...(p ? [el('details', {}, el('summary', { textContent: 'Uppgifter' }), el('div', { className: 'uppslagsfalt' }, rad('Namn', falt('namn')), rad('Kallas även', falt('alias', 'Skilj med komma')), rad('Plats', falt('plats', 'Skilj med komma')), rad('Tema', falt('tema', 'Skilj med komma')), rad('Hör ihop med', falt('kopplat', 'Skilj med komma')),
+      ...(p && !this.bara_las ? [el('details', {}, el('summary', { textContent: 'Uppgifter' }), el('div', { className: 'uppslagsfalt' }, rad('Namn', falt('namn')), rad('Kallas även', falt('alias', 'Skilj med komma')), rad('Plats', falt('plats', 'Skilj med komma')), rad('Tema', falt('tema', 'Skilj med komma')), rad('Hör ihop med', falt('kopplat', 'Skilj med komma')),
         rad('Status', el('select', { onchange: e => spara(() => ({ status: e.target.value })) }, ...['Utkast', 'Klart'].map(x => el('option', { textContent: x, selected: p.status === x })))),
         rad('Modell', el('select', { onchange: e => spara(() => ({ modell: e.target.value })) }, el('option', { value: '', textContent: 'Ingen' }), ...(f.grupp ? [el('option', { value: p.modell, textContent: `${f.grupp.length} modeller`, selected: true })] : []), ...Object.entries(this.varld.modeller.katalog).filter(([m, k]) => /^(figurer|djur|skulpturer)$/i.test(k.kategori) || m === p.modell).map(([m, k]) => el('option', { value: m, textContent: k.namn, selected: m === p.modell }))))),
         el('div', {}, el('button', { textContent: 'Öppna i encyklopedin', onclick: () => { this.ruta.close(); this.uppslag.visa(p.id); } })))] : []));
     this.ritaFiguren();
+  }
+  lassidan({ p, d }) {
+    if (!p) return [el('p', { className: 'svag', textContent: 'Figuren har inget uppslag än, så det finns ingen lore att läsa.' })];
+    return [...DELAR.filter(([k]) => d[k].text.trim()).flatMap(([k, rubrik]) => [el('h4', { textContent: rubrik }), el('p', { className: 'lastext', textContent: d[k].text.trim() })]), ...kallorna(p, this.arkiv), ...anteckningarna(p)];
   }
   // Det som väntar på något visas direkt. Besvarade frågor och Claudes egna noteringar ligger hopvikta.
   kommentarer(p) {
@@ -110,8 +115,9 @@ export class Karaktarer {
   }
   knappar(f) {
     const id = f.i[0], ljud = id && this.varld.objekt[id].liv?.ljud, filer = this.liv.rost.mapp({ id, o: this.varld.objekt[id] ?? { modell: f.modell }, liv: { ljud } }), rad = el('div', { className: 'val' });
-    if (id) rad.append(el('button', { className: 'pa', textContent: 'Gå dit', onclick: () => { this.ruta.close(); this.hallen(id); } }), el('button', { textContent: 'Öppna i byggläget', onclick: () => { this.ruta.close(); this.uppslag.gaTill(id); } }));
-    if (f.grupp) for (const m of f.grupp.filter(m => !f.i.some(x => this.varld.objekt[x].modell === m))) rad.append(el('button', { textContent: `Ställ ut ${this.varld.modeller.katalog[m].namn}`, onclick: () => this.stallUt({ ...f, modell: m, namn: this.varld.modeller.katalog[m].namn }) }));
+    if (id) rad.append(el('button', { className: 'pa', textContent: 'Gå dit', onclick: () => { this.ruta.close(); this.hallen(id); } }), ...(this.bara_las ? [] : [el('button', { textContent: 'Öppna i byggläget', onclick: () => { this.ruta.close(); this.uppslag.gaTill(id); } })]));
+    if (this.bara_las) { /* gästen ställer inte ut figurer */ }
+    else if (f.grupp) for (const m of f.grupp.filter(m => !f.i.some(x => this.varld.objekt[x].modell === m))) rad.append(el('button', { textContent: `Ställ ut ${this.varld.modeller.katalog[m].namn}`, onclick: () => this.stallUt({ ...f, modell: m, namn: this.varld.modeller.katalog[m].namn }) }));
     else if (id) { /* den står redan i världen */ }
     else if (f.modell) rad.append(el('button', { className: 'pa', textContent: 'Ställ ut framför mig', onclick: () => this.stallUt(f) }));
     else rad.append(el('button', { textContent: 'Ställ ut en enkel figur', title: 'En klossfigur som du kan klä om, tills den riktiga är byggd', onclick: () => this.stallUt(f) }));
@@ -120,7 +126,7 @@ export class Karaktarer {
   }
   // Utseende och liv för figuren som står i världen. Samma reglage som i byggläget.
   ritaFiguren() {
-    const f = this.f, plats = this.figurdel; if (!f || !plats) return; const id = f.i[0];
+    const f = this.f, plats = this.figurdel; if (!f || !plats || this.bara_las) return; const id = f.i[0];
     if (!id) return plats.replaceChildren();
     if (plats.contains(document.activeElement) && document.activeElement.matches('input[type=range]')) return;
     const form = el('form', { className: 'figurform' }); this.bygg.falt(this.varld.objekt[id], id, form, ['Figur', 'Liv']);

@@ -1,5 +1,6 @@
 // Encyklopedin: bläddra bland karaktärer, platser, föremål och händelser, och ställ frågor till varandra om dem.
 import { hamta } from './varld.js';
+import { lasuppslag } from './uppslagslas.js';
 
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
 const TYPER = ['Karaktär', 'Plats', 'Föremål', 'Händelse', 'Uttryck'], FLER = { Karaktär: 'Karaktärer', Plats: 'Platser', Föremål: 'Föremål', Händelse: 'Händelser', Uttryck: 'Uttryck' };
@@ -8,15 +9,15 @@ const idag = () => new Date().toLocaleDateString('sv-SE');
 const oppna = p => p.anteckningar.filter(a => a.fraga && !a.klar).length;
 
 export class Uppslag {
-  constructor({ varld, bygg, arkiv, namn }) {
-    Object.assign(this, { varld, bygg, arkiv, vem: namn, alla: [], id: null });
+  constructor({ varld, bygg, arkiv, namn, bara_las = false }) {
+    Object.assign(this, { varld, bygg, arkiv, vem: namn, bara_las, alla: [], id: null });
     this.sok = el('input', { type: 'search', placeholder: 'Sök', ariaLabel: 'Sök i encyklopedin', oninput: () => this.lista() });
     this.bara = el('input', { type: 'checkbox', onchange: () => this.lista() });
     this.filter = Object.fromEntries([['plats', 'Alla platser'], ['tema', 'Alla teman']].map(([k, t]) => [k, el('select', { ariaLabel: t, title: t, onchange: () => this.lista() })]));
     this.rader = el('nav', { ariaLabel: 'Uppslag' }); this.sida = el('section'); this.status = el('p', { className: 'svag' }); this.status.setAttribute('role', 'status');
     this.ruta = el('dialog', { id: 'uppslag' }, el('div', { className: 'rad' }, el('b', { textContent: 'Encyklopedin' }), this.status, el('button', { textContent: 'Stäng', onclick: () => this.ruta.close() })),
       el('div', { className: 'uppslagsrad' }, el('div', { className: 'uppslagslista' }, this.sok, el('div', { className: 'uppslagsfilter' }, this.filter.plats, this.filter.tema), el('label', { className: 'kryss' }, this.bara, 'Bara med öppna frågor'), this.rader,
-        el('div', { className: 'val' }, ...TYPER.map(t => el('button', { textContent: `+ ${t}`, onclick: () => this.ny(t) })))), this.sida));
+        ...(bara_las ? [] : [el('div', { className: 'val' }, ...TYPER.map(t => el('button', { textContent: `+ ${t}`, onclick: () => this.ny(t) })))])), this.sida));
     document.body.append(this.ruta); this.ruta.addEventListener('close', () => this.vidStang?.());
   }
   async visa(id) { document.exitPointerLock?.(); if (!this.ruta.open) this.ruta.showModal(); await this.hamta(); this.valj(id ?? this.id ?? this.alla[0]?.id); }
@@ -80,6 +81,7 @@ export class Uppslag {
     };
     const lankar = p.kopplat.map(n => { const h = this.hitta(n); return el('button', { textContent: n, disabled: !h, title: h ? '' : 'Uppslaget finns inte än', onclick: () => this.valj(h.id) }); });
     const hit = this.alla.filter(x => x !== p && x.kopplat.some(n => this.hitta(n) === p) && !p.kopplat.some(n => this.hitta(n) === x)).map(x => el('button', { textContent: x.namn, onclick: () => this.valj(x.id) }));
+    if (this.bara_las) return this.sida.replaceChildren(...lasuppslag(p, this.arkiv, [...lankar.filter(b => !b.disabled), ...hit]));
     this.sida.replaceChildren(ids,
       el('div', { className: 'uppslagsfalt' }, rad('Namn', falt('namn', p.namn)), rad('Typ', val('typ', TYPER)), rad('Kallas även', falt('alias', p.alias.join(', '), { lista: true, tips: 'Skilj med komma' })), rad('Status', val('status', ['Utkast', 'Klart'])),
         rad('Hör ihop med', falt('kopplat', p.kopplat.join(', '), { lista: true, tips: 'Skilj med komma' })), forslag('Plats', 'plats'), forslag('Tema', 'tema'), rad('I världen', objekt)),

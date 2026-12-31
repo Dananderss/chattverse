@@ -29,6 +29,16 @@ def bild(nr):
     return next((b["fil"] for b in bilder.alla() if b["nr"] == nr), None)
 
 
+def lankade():
+    """[{nr, fil}] för bilderna som uppslagen hänvisar till. Det är de bilderna som en gäst kan slå upp på nummer."""
+    nr = {n for p in uppslag.alla() for n in _nummer(_bildstycke(p).partition(":")[2])}
+    return [{"nr": b["nr"], "fil": b["fil"]} for b in bilder.alla() if b["nr"] in nr]
+
+
+def _bildstycke(p):
+    return next((s for s in re.split(r"\n{2,}", p["text"]) if re.match(r"Bild(?:er)?\b[^:]*:", s)), "")
+
+
 def _nummer(text):   # "8005 till 8007, 17394 (affisch)", samma som i karaktarer.js
     ut = []
     for a, b in re.findall(r"(\d+)(?:\s*(?:till|-)\s*(\d+))?", re.sub(r"\([^)]*\)", "", text)):
@@ -47,13 +57,13 @@ def lista():
     return _sida("Länkar", kropp)
 
 
-def ett_uppslag(id_):
+def ett_uppslag(id_, gast=False):
     alla = uppslag.alla()
     p = next((p for p in alla if p["id"] == id_), None)
     if not p:
         return None
     namn = {n.lower(): q["id"] for q in alla for n in (q["namn"], *q["alias"])}
-    stycke = next((s for s in re.split(r"\n{2,}", p["text"]) if re.match(r"Bild(?:er)?\b[^:]*:", s)), "")
+    stycke = _bildstycke(p)
     finns = {b["nr"]: b["fil"] for b in bilder.alla()}
     kropp = f'<small>{escape(", ".join([p["typ"], *p["plats"], *p["tema"]]))}</small><p>{escape(p["text"])}</p>'
     if nr := [n for n in _nummer(stycke.partition(":")[2]) if n in finns]:
@@ -65,4 +75,4 @@ def ett_uppslag(id_):
         kropp += "<h2>Frågor och anteckningar</h2>" + "".join(
             f'<p><small>{escape(a["vem"])} {escape(a["tid"])}{", öppen fråga" if a["fraga"] and not a["klar"] else ""}</small> {escape(a["text"])}'
             + "".join(f'\n<small>{escape(s["vem"])} svarade</small> {escape(s["text"])}' for s in a["svar"]) + "</p>" for a in p["anteckningar"])
-    return _sida(p["namn"], kropp + f'<p><a href="/?uppslag={escape(p["id"])}">Ändra eller svara i spelet</a>\n<a href="/lankar">Alla uppslag</a></p>')
+    return _sida(p["namn"], kropp + f'<p><a href="/?uppslag={escape(p["id"])}">{"Läs" if gast else "Ändra eller svara"} i spelet</a>' + ("" if gast else '\n<a href="/lankar">Alla uppslag</a>') + "</p>")

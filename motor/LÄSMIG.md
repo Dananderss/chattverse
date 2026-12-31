@@ -58,7 +58,8 @@ som redan finns i världen. "Senast använda" sparas i webbläsaren, inte i vär
   Utseendet sparas i `../privat/spelare.json`.
 - L öppnar "Arkivet": sök på ord, "exakt fras" eller datum i hela chatten, med bilder, video och ljud.
 - "Gäst" i byggläget slår på en hemlig länk för en vän på samma nätverk. Den är av när motorn startar. Gästen kan
-  prata med Mäklaren och läsa arkivet, och bygga om du kryssar i det. Loggen och ditt minne syns inte för gästen.
+  prata med Mäklaren och läsa arkivet, encyklopedin (U) och karaktärerna (K), och bygga om du kryssar i det.
+  Uppslagen går bara att läsa för gästen, inte ändra. Loggen och ditt minne syns inte för gästen.
   `gast.py` räknar upp vad gästen når, allt annat nekas.
 - Gästen kommer in via samma nätverk hemma eller via Tailscale, som du väljer under Gäst. Med Tailscale lyssnar gästens
   server bara på datorns Tailscale-adress. Panelen säger till om Tailscale inte är installerat eller anslutet.
@@ -184,7 +185,7 @@ man flyger i byggläget. Namnen kommer när man har varit framme vid platsen.
   till servern. "Lägg tillbaka dimman" under Mer i byggläget börjar om.
 - Rum under jord, nedgångar med lucka och nedgångar inne i hus ritas först när man har varit i dem. Hissar, skulpturer, figurer
   och saker inne i hus ritas aldrig. En helt ny sort av objekt syns inte förrän den räknas upp i `lasVarlden`.
-- Under **Kartan** i redigeraren väljer du "Hemlig tills man hittar den" eller "Visas aldrig" för ett objekt. Där väljer du också
+- Under **Kartan** i redigeraren väljer du "Med namn, även utan skylt", "Hemlig tills man hittar den" eller "Visas aldrig" för ett objekt. Där väljer du också
   vad en skylt, eller vad som helst, tipsar om. Den som går nära får ett rött frågetecken på kartan, åt rätt håll eller ungefär
   där platsen ligger, med en egen anteckning om du vill. Ett tips om något privat gör skylten privat.
 - I `varld.json` heter fälten `"karta": "hemlig"` och `"ledtrad": {"till": "id", "sort": "ungefar", "text": "..."}`.

@@ -54,20 +54,20 @@ document.body.classList.toggle('gast', !!jag.gast); maklare.gast = varld.gast = 
 if (jag.gast) { $('tabrad').hidden = !jag.bygg; $('gastnot').hidden = false; $('gastnot').textContent = `Välkommen, ${jag.namn}. Det du skriver till Mäklaren sparas på Dans dator, och Dan kan läsa det.`; } else new Gastruta(varld);
 $('kartknapp').hidden = !varld.rev.karta; $('kartknapp').onclick = () => open('/karta.html', 'karta');
 $('arkivknapp').onclick = () => arkiv.visa();
-const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn }); $('uppslagknapp').onclick = () => uppslag.visa(); $('uppslagsrad').hidden = !!jag.gast;
+const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn, bara_las: !!jag.gast }); $('uppslagknapp').onclick = () => uppslag.visa();
 maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };
 
 const anvand = () => { if (igang && !spelare.flyger && !skriver() && !hissar.tryck() && !lappar.tryck() && !suggan.tryck()) dialog.tryck(); }, taMed = () => { if (igang && !spelare.flyger && !skriver()) suggan.taMed(); };
 const liv = new Liv({ scen, varld, spelare, dialog, bygg }); varld.liv = liv;
 const vader = new Vader({ scen, varld, himmel, spelare, kamera, dialog, liv });
 const hissar = new Hissar(varld, spelare); hissar.vidStang = maklare.vidStang;
-const poster = bygg.poster = new Poster({ scen, varld, bygg, duk }), karaktarer = bygg.karaktarer = new Karaktarer({ varld, bygg, uppslag, liv, spelare, arkiv });
-const suggan = new Suggan({ scen, varld, spelare, liv, poster, farBygga }), lappar = new Lappar({ varld, spelare, kamera, liv, suggan, vidStang: maklare.vidStang });
+const poster = bygg.poster = new Poster({ scen, varld, bygg, duk }), karaktarer = bygg.karaktarer = new Karaktarer({ varld, bygg, uppslag, liv, spelare, arkiv, bara_las: !!jag.gast });
+const suggan = new Suggan({ scen, varld, spelare, liv, poster, farBygga: () => farBygga() && !pek.pa }), lappar = new Lappar({ varld, spelare, kamera, liv, suggan, vidStang: maklare.vidStang });
 poster.vidBygg = karaktarer.vidBygg = () => { if (!spelare.flyger) byggLage(true); };
 karaktarer.vidGa = () => { if (spelare.flyger || !igang) byggLage(false); }; karaktarer.vidStang = maklare.vidStang;
-$('posterknapp').onclick = () => poster.visa(); $('karaktarsknapp').onclick = () => karaktarer.visa(); $('karaktarsrad').hidden = !!jag.gast;
+$('posterknapp').onclick = () => poster.visa(); $('karaktarsknapp').onclick = () => karaktarer.visa();
 const pek = new Pek({ duk, kamera, rit, himmel, varld, spelare, dialog, gor: { E: anvand, T: taMed, Q: () => dialog.pausa() }, volym: { las: () => vader.egna.volym, satt: volym => vader.minns({ volym }) }, val: [
-  ['Mäklaren', () => maklare.oppna(true)], ['Läs och sök i chatten', () => arkiv.visa()], ['Encyklopedin', () => uppslag.visa(), !jag.gast], ['Karaktärer', () => karaktarer.visa(), !jag.gast],
+  ['Mäklaren', () => maklare.oppna(true)], ['Läs och sök i chatten', () => arkiv.visa()], ['Encyklopedin', () => uppslag.visa()], ['Karaktärer', () => karaktarer.visa()],
   ['Ändra din figur', () => jag.redigera(true)], ['Se dig själv bakifrån, av och på', () => { jag.tredje = !jag.tredje; }]] });
 const las = () => { if (pek.pa) return; const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = andra.igang = spelare.aktiv = true; $('start').hidden = true; las(); }
@@ -89,8 +89,8 @@ addEventListener('keydown', e => {
   if (skriver()) return;
   if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && igang) { jag.redigera(!jag.redigerar); if (!jag.redigerar && !spelare.flyger) las(); }
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && igang) { e.preventDefault(); arkiv.visa(); }
-  if (e.code === 'KeyU' && !e.repeat && !e.ctrlKey && igang && !jag.gast) { e.preventDefault(); uppslag.visa(); }
-  if (e.code === 'KeyK' && !e.repeat && !e.ctrlKey && igang && !jag.gast) { e.preventDefault(); karaktarer.visa(); }
+  if (e.code === 'KeyU' && !e.repeat && !e.ctrlKey && igang) { e.preventDefault(); uppslag.visa(); }
+  if (e.code === 'KeyK' && !e.repeat && !e.ctrlKey && igang) { e.preventDefault(); karaktarer.visa(); }
   if (e.code === 'KeyN' && !e.repeat && !e.ctrlKey && igang && !spelare.flyger) vikkarta.tangent();
   if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && igang) jag.tredje = !jag.tredje;
   if (e.code === 'Tab' && !(e.shiftKey && spelare.flyger)) { e.preventDefault(); byggLage(!spelare.flyger); }
@@ -114,6 +114,6 @@ uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); 
 window.verse = { pek, vikkarta, suggan, lappar, jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, vader, manus, maklare, foto, kamera, rit, scen, samla, steg };   // för felsökning i konsolen
 window.verse.pek?.knapp('Karta', () => vikkarta.vaxla());
 const fraga = new URLSearchParams(location.search);
-if (fraga.get('uppslag') && !jag.gast) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
+if (fraga.get('uppslag')) karaktarer.oppna(fraga.get('uppslag'));   // en länk till ett uppslag
 if (fraga.get('ga')) sagTill(karaktarer.gaTill(fraga.get('ga')) ? 'Du står framför det du letade efter. Klicka på Gå in.' : `Hittar inte ${fraga.get('ga')} i den här världen.`, 8000);
 if (fraga.has('mat')) import('./mat.js').then(m => m.visa(window.verse));   // mäter hur snabbt motorn ritar

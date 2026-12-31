@@ -26,7 +26,7 @@ function pratbubbla(text) {
 
 export class Suggan {
   constructor({ scen, varld, spelare, liv, poster, farBygga }) {
-    Object.assign(this, { scen, varld, spelare, liv, poster, farBygga, tips: '', nara: null, lage: null, vantar: 0, ljud: { ton: 70, liv: {} }, rost: { ton: 105, liv: {} } });
+    Object.assign(this, { scen, varld, spelare, liv, poster, farBygga, tips: '', nara: null, lage: null, vantar: 0, ljud: { ton: 70, liv: {} }, rost: { ton: 105, liv: {} }, prat: { ton: 105, liv: {} } });
     this.papper = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.75, side: THREE.DoubleSide })); this.papper.castShadow = true;
     this.lampa = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.044, 14), new THREE.MeshBasicMaterial());
     const c = document.createElement('canvas'); c.width = 480; c.height = 291; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -72,7 +72,7 @@ export class Suggan {
     if (igang && (this.vantar -= dt) <= 0) this.fraga();
     const l = this.lage; if (!l) return;
     const o = this.varld.objekt[this.id], nu = performance.now() / 1000, [b, h, d] = o.storlek, k = this.varld.modeller.katalog[o.modell];
-    const [x, y, z, bredd] = k?.papper ?? [0, h * 0.8, d / 2 + 0.02, b * 0.68], [utmatad, lagad, gatt] = l.tider, ute = Math.min(1, (nu - l.t0) / utmatad);
+    const [x, y, z, bredd] = k?.papper ?? [0, h * 0.8, d / 2 + 0.02, b * 0.68], [utmatad, lagad, gatt, vantan] = l.tider, ute = Math.min(1, (nu - l.t0) / utmatad);
     const pa = this.papper; pa.visible = !!(l.fil && this.kvot && ute > 0.01);
     if (pa.visible) {   // nederkanten kommer ut först
       const w = Math.min(bredd * 0.95, (y - 0.06) * this.kvot), langd = w / this.kvot; pa.position.copy(ut(g, x, y, z)); pa.quaternion.copy(g.quaternion); pa.scale.set(w, langd * ute, 1); pa.material.map.repeat.set(1, ute);
@@ -83,15 +83,15 @@ export class Suggan {
     this.skarm.visible = true; this.skarm.position.copy(ut(g, ...(pm?.skarm ?? [-b * 0.3, h + 0.17, 0]))); this.skarm.scale.set(...(pm?.matt ?? [0.4, 0.243]), 1); this.skarm.quaternion.copy(g.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(LUTAR, pm?.lut ?? -0.3));
     this.visaText(l.trasig ? l.fel : skriver ? 'Skriver ut' : 'Redo', l.trasig);
     this.liv.rost.stall(this.ljud, Math.max(0, 1 - avst / HORBART) ** 2 * 0.5, 0);
-    this.tekniker(g, l, nu, dt, lagad, gatt, d);
+    this.tekniker(g, l, nu - vantan, dt, lagad, gatt, d);
     if (this.bubbla && nu > this.bubbla.slut) this.tysta();
-    this.samtalet(l, nu, lagad);
+    this.samtalet(l, nu, lagad + vantan); this.prata(nu);
     if (this.bubbla) { this.bubbla.visible = true; this.bubbla.position.copy(this.bubbla.vid.position).add(new THREE.Vector3(0, this.bubbla.hojd, 0)); }
     if (!igang || this.spelare.flyger) return;
     const namn = l.vem.tekniker.namn, s = l.trasig && !l.tekniker && this.hjalpen();
     if (s && s.g.position.distanceTo(p) < 3.2) { this.nara = 'ring'; this.tips = `E: be ${l.vem.hjalp.namn} kontakta ${namn}`; return; }
     if (ut(g, 0, 0, d / 2 + 0.8).distanceTo(p) > 2.4) return;
-    if (l.tekniker && l.trasig) this.tips = nu - l.tekniker.t0 > 8 ? `${namn} lagar Suggan` : `${namn} är på väg`;
+    if (l.tekniker && l.trasig) this.tips = nu - l.tekniker.t0 < vantan ? `${l.vem.hjalp.namn} ringer ${namn}` : nu - l.tekniker.t0 - vantan > 8 ? `${namn} lagar Suggan` : `${namn} är på väg`;
     else if (l.trasig) { this.tips = this.hjalpen() ? `Suggan strular. Be ${l.vem.hjalp.namn} kontakta ${namn}` : `E: ring ${namn}`; if (!this.hjalpen()) this.nara = 'ring'; }
     else if (l.fil && ute < 1) this.tips = 'Suggan skriver ut';
     else { this.nara = 'print'; this.kanTa = !!(l.fil && this.kvot && this.farBygga()); this.tips = this.kanTa ? 'E: skriv ut en ny bild, T: sätt upp den här som poster' : 'E: skriv ut'; }
@@ -108,10 +108,24 @@ export class Suggan {
 
   // Vad figuren säger i telefonen, och när hon är lagad. Följer teknikerns tid, så att alla ser samma replik.
   samtalet(l, nu, lagad) {
-    const t = l.tekniker && nu - l.tekniker.t0, i = t == null ? -1 : t < 7 ? Math.floor(t / 3.5) : t > lagad + 2.5 && t < lagad + 5 ? 9 : -1; if (i === this.replik) return; this.replik = i;
-    const s = this.hjalpen(), text = i === 9 ? l.tack : l.samtal[i]; if (s && text) this.sag(s.g, text, 2.05, i === 9 ? 2.5 : 3.4);
+    if (l.tekniker) { const s = this.hjalpen(); if (s) s.tystTill = nu + 1; }   // inget småprat medan figuren ringer och väntar
+    const t = l.tekniker && nu - l.tekniker.t0, start = n => l.samtal.slice(0, n).reduce((a, r) => a + r.tid, 0), i = t == null ? -1 : t > lagad + 2.5 && t < lagad + 5 ? 9 : t < lagad ? l.samtal.findIndex((r, n) => t < start(n + 1)) : -1; if (i === this.replik) return; this.replik = i;
+    const s = this.hjalpen(), r = i === 9 ? l.tack : l.samtal[i], fran = i === 9 ? lagad + 2.5 : start(i); if (s && r?.text) this.sag(s.g, r.text, 2.05, i === 9 ? 2.5 : r.tid - 0.1 - (t - fran), r.ljud && t - fran < 1.5 ? r.ljud : null);
   }
-  sag(vid, text, hojd, tid) { this.tysta(); this.bubbla = Object.assign(pratbubbla(text), { vid, hojd, slut: performance.now() / 1000 + tid }); this.scen.add(this.bubbla); }
+  // ljud är [mapp, fil] i privat/ljud. Finns filen inte visas bara bubblan.
+  sag(vid, text, hojd, tid, ljud) {
+    this.tysta(); const nu = performance.now() / 1000, r = this.liv.rost; this.kvar = null; if (ljud && r.filer[ljud[0]]?.includes(ljud[1])) { this.prat.nasta = ljud[1]; this.kvar = { mapp: ljud[0], senast: nu + 1.5 }; }
+    this.bubbla = Object.assign(pratbubbla(text), { vid, hojd, slut: performance.now() / 1000 + tid }); this.scen.add(this.bubbla);
+  }
+  // Rösten till bubblan. Den hörs från figuren, som inte småpratar under tiden.
+  prata(nu) {
+    const r = this.liv.rost, s = this.prat, k = this.kvar; if (this.bubbla) this.pratvid = this.bubbla.vid;
+    if (this.pratvid) r.stall(s, document.hidden ? 0 : Math.max(0, 1 - this.pratvid.position.distanceTo(this.spelare.pos) / HORBART) ** 2 * 0.6, 0);
+    if (!k) return; if (nu > k.senast) { this.kvar = null; return; }
+    const l = r.spela(s, k.mapp); if (l === 0) return; this.kvar = null; if (!l) return;
+    if (this.bubbla) this.bubbla.slut = Math.max(this.bubbla.slut, nu + l + 0.3);
+    for (const f of this.liv.alla.values()) if (f.g === this.pratvid) f.tystTill = nu + l + 1;
+  }
   tysta() { if (!this.bubbla) return; this.bubbla.material.map.dispose(); this.bubbla.material.dispose(); this.bubbla.removeFromParent(); this.bubbla = null; }
 
   // ---------------------------------------------------------------- teknikern

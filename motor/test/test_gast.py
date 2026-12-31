@@ -40,6 +40,10 @@ class Prov(unittest.TestCase):
         (r / "motor/varld.json").write_text(json.dumps({"namn": "Prov", "objekt": {"bord": BORD}}), encoding="utf-8")
         (r / "privat/chatt").mkdir(parents=True)
         (r / "privat/chatt/_chat.txt").write_text("[2024-01-01 12:00:00] Robin: hej\n", encoding="utf-8")
+        for nr in (1, 2):
+            (r / f"privat/chatt/0000000{nr}-PHOTO-2024-01-01-12-00-00.jpg").write_bytes(b"bild%d" % nr)
+        (r / "privat/encyklopedi").mkdir()
+        (r / "privat/encyklopedi/robot.md").write_text("# Robot\n\ntyp: Karaktär\n\nBilder i chatten: 1.\n\n## Källor\n\n- 2024-01-01 12:00 | Robin: hej\n", encoding="utf-8")
         (r / "privat/varld.json").write_text(json.dumps({"ord": ["hemligtnamn"], "id": [], "objekt": {}}), encoding="utf-8")
         cls.port, cls.gastport = ledig_port(), ledig_port()
         miljo = {**os.environ, "VERSE_PORT": str(cls.port), "VERSE_GASTPORT": str(cls.gastport), "VERSE_GASTADRESS": "127.0.0.1"}
@@ -106,8 +110,8 @@ class Prov(unittest.TestCase):
 
     def test_bara_dans_sidor_ar_stangda(self):
         for vag in ("/karta.html", "/js/../karta.html", "/js/%2e%2e/karta.html", "/js/..%5ckarta.html", "/js/../server.py",
-                    "/js/../../privat/gast.json", "/lankar", "/bild/1", "/lyssna/", "/oversikt/", "/todo/", "/todo.html", "/api/todo", "/croppa/", "/croppa.html", "/api/croppa", "/oversikt/mini/a.jpg", "/chatt/a.jpg",
-                    "/api/karta", "/api/karta/bild", "/api/gast", "/api/uppslag", "/api/bilder", "/api/bilder/mini/a.jpg", "/api/skapat",
+                    "/js/../../privat/gast.json", "/lankar", "/lyssna/", "/oversikt/", "/todo/", "/todo.html", "/api/todo", "/croppa/", "/croppa.html", "/api/croppa", "/oversikt/mini/a.jpg", "/chatt/a.jpg",
+                    "/api/karta", "/api/karta/bild", "/api/gast", "/api/bilder/mini/00000002-PHOTO-2024-01-01-12-00-00.jpg", "/api/bilder/mini/_chat.txt", "/bild/2", "/uppslag/", "/uppslag/finns-inte", "/api/skapat",
                     "/media/bilder/a.png", "//api/karta", "/js/../api/karta"):
             self.assertIn(self.gast(vag)[0], (403, 404), vag)
         for vag in ("/api/textur", "/api/dialog", "/api/karta", "/api/gast", "/api/uppslag", "/api/skapa", "/api/skapat", "/api/bildspel", "/api/todo", "/api/oppna", "/api/croppa"):
@@ -115,6 +119,17 @@ class Prov(unittest.TestCase):
         self.assertEqual(self.gast("/media/chatt/_chat.txt")[0], 403)
         self.assertEqual(self.gast("/")[0], 200)
         self.assertEqual(self.gast("/js/main.js")[0], 200)
+
+    def test_gasten_laser_encyklopedin_men_andrar_inget(self):
+        post = self.gast("/api/uppslag")[1][0]
+        self.assertEqual((post["namn"], len(post["kallor"])), ("Robot", 1))
+        self.assertEqual([b["nr"] for b in self.gast("/api/bilder")[1]], [1])   # bara bilderna som uppslagen hänvisar till
+        self.assertEqual({b["nr"] for b in self.dan("/api/bilder")[1]}, {1, 2})
+        for vag in ("/bild/1", "/uppslag/robot", "/api/bilder/mini/00000001-PHOTO-2024-01-01-12-00-00.jpg"):
+            self.assertEqual(self.gast(vag)[0], 200, vag)
+        for data in ({"post": {**post, "text": "ändrad"}, "rev": post["rev"]}, {"bort": "robot", "rev": post["rev"]}):
+            self.assertEqual(self.gast("/api/uppslag", data)[0], 403)
+        self.assertEqual(self.dan("/api/uppslag")[1], [post])
 
     def test_konstiga_fragor_far_ett_svar(self):
         self.assertEqual(self.gast("/api/avsnitt/99999")[0], 400)

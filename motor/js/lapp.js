@@ -1,6 +1,6 @@
-// Papper som går att ta upp och läsa: ett objekt med fältet lapp: { bild, album (visar hellre den beskurna bilden där), text, svar: { modell, repliker } }.
+// Papper som går att ta upp och läsa: ett objekt med fältet lapp: { bild, album (visar hellre den beskurna bilden där), text, svar: { modell, ljud, repliker } }.
 // Inget pekar ut dem. Först när man står nära och siktar rakt på pappret syns att det går att ta upp.
-// Efteråt säger en figur i närheten en av replikerna.
+// Efteråt säger en figur i närheten en av replikerna. ljud är mappen där de finns inspelade som 01.wav, 02.wav och så vidare.
 import * as THREE from 'three';
 import { original } from './poster.js';
 import { albumen, hamtaAlbum } from './bildspel.js';
@@ -32,6 +32,6 @@ export class Lappar {
   svara() {
     const o = this.varld.objekt[this.last], s = o?.lapp.svar; this.last = null; if (!s?.repliker?.length) return;
     const f = [...this.liv.alla.values()].find(x => x.o.modell === s.modell); if (!f || f.g.position.distanceTo(this.spelare.pos) > HORS) return;
-    this.suggan.sag(f.g, s.repliker[this.tur++ % s.repliker.length], 2.05, 7);
+    const i = this.tur++ % s.repliker.length; this.suggan.sag(f.g, s.repliker[i], 2.05, 7, s.ljud && [s.ljud, `${String(i + 1).padStart(2, '0')}.wav`]);
   }
 }

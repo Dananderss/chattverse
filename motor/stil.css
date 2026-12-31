@@ -162,7 +162,7 @@ mark{background:#ffe27a;color:inherit}
 #skapakort .kort{flex:none}
 .upprepad{aspect-ratio:1;max-height:270px;background-size:50% 50%;border-radius:4px}
 .upprepad.hel{background-size:100% 100%}
-.gast :is(.bara-dan,#uppslagknapp,#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag],[data-flik=skapa]){display:none}
+.gast :is(.bara-dan,#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag],[data-flik=skapa]){display:none}
 #uppslag[open]{display:flex;flex-direction:column;gap:10px;width:min(1060px,94vw);height:88vh;background:#f6f4ef}
 .uppslagsrad{flex:1;min-height:0;display:grid;grid-template-columns:240px 1fr;gap:16px}
 .uppslagslista{display:flex;flex-direction:column;gap:8px;min-height:0}
@@ -240,6 +240,8 @@ body:not(.gast) .figurkategori{display:none}
 #karaktarer section>*{flex:none}
 #karaktarer h3{margin:0;font-size:22px}
 #karaktarer p{margin:0}
+:is(#uppslag,#karaktarer) .lastext{white-space:pre-line}
+#uppslag h3{margin:0;font-size:22px}
 .karaktarshuvud{display:grid;grid-template-columns:180px 1fr;gap:14px}
 .karaktarshuvud>img,.karaktarshuvud>.tom{width:180px;height:180px;object-fit:cover;object-position:50% 20%;border-radius:6px;background:#d8d6d0}
 .karaktarshuvud>div:not(.forlagor){display:flex;flex-direction:column;gap:7px}

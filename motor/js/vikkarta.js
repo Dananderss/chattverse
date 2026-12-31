@@ -4,7 +4,7 @@
 //
 // Det som är hemligt ritas aldrig förrän spelaren själv har varit där: rum under jord, nedgångar med lucka eller inne i
 // hus, och allt med karta: 'hemlig'. Hissar, skulpturer, figurer och saker inne i hus ritas inte alls.
-//   karta: 'hemlig' | 'aldrig'                    hur objektet självt visas
+//   karta: 'hemlig' | 'aldrig' | 'namn'           hur objektet självt visas. 'namn' ger en byggnad utan skylt sitt namn på kartan
 //   ledtrad: { till: id, sort: 'ungefar', text }  objektet tipsar om en plats när man står nära. Utan sort visas bara riktningen.
 import { gatudel, mittlinje, paYtan } from './mark.js';
 import { iRummet } from './underjord.js';
@@ -47,7 +47,7 @@ export function lasVarlden(objekt, katalog = {}) {
       if (Math.min(b, d) < MINST || h < 2 || o.pos[1] > 2 || inne(id, o)) { if (ar !== 'hus') continue; } else svar.byggnader.push({ id, o, hemlig, rund: o.form === 'Cylinder' || kat === 'Torget' });
     } else if (!o.skylt && o.karta !== 'hemlig') continue;
     const gata = ar === 'vag' || (ar === 'yta' && kategori(o, id) === 'Gator');
-    if (gata ? !/trottoar/i.test(o.namn) : o.skylt || id === 'torget' || hemlig || svar.trappor.at(-1)?.id === id) svar.platser.set(id, { id, o, hemlig, gata, under });
+    if (gata ? !/trottoar/i.test(o.namn) : o.skylt || o.karta === 'namn' || id === 'torget' || hemlig || svar.trappor.at(-1)?.id === id) svar.platser.set(id, { id, o, hemlig, gata, under });
   }
   // Det som en ledtråd pekar på går alltid att hitta, även om det inte har någon skylt.
   for (const { till } of svar.ledtradar) if (!svar.platser.has(till) && objekt[till].karta !== 'aldrig') { const o = objekt[till]; svar.platser.set(till, { id: till, o, hemlig: false, gata: false, under: djupt(o) }); }
@@ -285,7 +285,7 @@ export class Vikkarta {
     const mal = Object.entries(this.varld.objekt).filter(([i, x]) => i !== id && (i === l?.till || x.karta === 'hemlig' || ['hus', 'rum', 'nedgang'].includes(x.typ) || (x.skylt && kategori(x, i) !== 'Gator') || i === 'torget')).map(([i, x]) => [i, x.namn]).sort((a, b) => a[1].localeCompare(b[1], 'sv', { numeric: true }));
     const antal = {}; for (const [, n] of mal) antal[n] = (antal[n] || 0) + 1; for (const m of mal) if (antal[m[1]] > 1) m[1] += ` (${m[0]})`;
     const d = el('details', { open: !!bygg.avsnitt.Kartan }, el('summary', { textContent: 'Kartan' }), el('div', {},
-      rad('På kartan', val([['', 'Som vanligt'], ['hemlig', 'Hemlig tills man hittar den'], ['aldrig', 'Visas aldrig']], o.karta ?? '', v => satt({ karta: v }))),
+      rad('På kartan', val([['', 'Som vanligt'], ['namn', 'Med namn, även utan skylt'], ['hemlig', 'Hemlig tills man hittar den'], ['aldrig', 'Visas aldrig']], o.karta ?? '', v => satt({ karta: v }))),
       rad('Tipsar om', val([['', 'Ingenting'], ...mal], l?.till ?? '', v => satt({ ledtrad: v ? { ...l, till: v } : null }))),
       ...(l ? [rad('Tipset visar', val([['', 'Bara riktningen'], ['ungefar', 'Ungefär var']], l.sort ?? '', v => { const n = { ...l, sort: v }; if (!v) delete n.sort; satt({ ledtrad: n }); })),
         rad('Anteckning', el('input', { value: l.text ?? '', maxLength: 60, placeholder: 'Till exempel: hördes musik', onchange: e => { const n = { ...l, text: e.target.value.trim() }; if (!n.text) delete n.text; satt({ ledtrad: n }); } }))] : []),

@@ -19,7 +19,7 @@ import time
 from http.cookies import CookieError, SimpleCookie
 
 FAR_LASA = re.compile(r"/|/(?:index\.html|stil\.css)|/(?:js|lib|texturer|objekt)/.+|/media/(?!bilder/).+|/privatobjekt/.+"
-                      r"|/ljud/.+|/api/(?:suggan|bildspel|varld|rev|ljud|exempel|jag|medhjalpare|avsnitt/\d+)")
+                      r"|/ljud/.+|/uppslag/[^/]+|/bild/\d+|/api/bilder/mini/.+|/api/(?:uppslag|bilder|suggan|bildspel|varld|rev|ljud|exempel|jag|medhjalpare|avsnitt/\d+)")
 FAR_SKICKA = {"/api/fraga", "/api/sok", "/api/figur", "/api/narvaro", "/api/suggan", "/api/minne", "/api/glom",
               "/api/till-claude", "/api/svar", "/api/byggsvar"}
 FAR_BYGGA = re.compile(r"/api/andra|/api/versioner/.+")

@@ -264,11 +264,14 @@ class Svar(BaseHTTPRequestHandler):
             elif vag == "/api/uppslag":
                 self.skicka(200, uppslag.alla())
             elif vag == "/api/bilder":
-                self.skicka(200, bilder.alla())
+                self.skicka(200, lankar.lankade() if self.gast else bilder.alla())
             elif vag.startswith("/api/bilder/mini/"):
+                if self.gast and vag[17:] not in {b["fil"] for b in lankar.lankade()}:
+                    return self.skicka(403, {"fel": "Bilden visas inte för gäster"})
                 self.skicka_fil(bilder.mini(vag[17:]))
             elif m := re.fullmatch(r"/bild/0*(\d{1,8})", vag):   # en kort länk till en bild i chatten
-                fil = lankar.bild(int(m[1]))
+                nr = int(m[1])
+                fil = lankar.bild(nr) if not self.gast else next((b["fil"] for b in lankar.lankade() if b["nr"] == nr), None)
                 self.skicka_fil(PRIVAT / "chatt" / fil) if fil else self.skicka(404, {"fel": "Bilden finns inte"})
             elif vag == "/todo/":
                 self.skicka_fil(HAR / "todo.html")
@@ -283,7 +286,7 @@ class Svar(BaseHTTPRequestHandler):
             elif vag == "/lankar":
                 self.skicka_sida(lankar.lista())
             elif m := re.fullmatch(r"/uppslag/([\wåäö-]+)", vag):
-                self.skicka_sida(lankar.ett_uppslag(m[1]))
+                self.skicka_sida(lankar.ett_uppslag(m[1], self.gast))
             elif m := re.fullmatch(r"/lyssna/((?:[\wåäö-]+/)?[\wåäö -]+\.(?:wav|ogg|opus|mp3|m4a))?", vag):
                 self.skicka_fil(PRIVAT / "ljud-prov" / (m[1] or "lyssna.html"))
             elif vag == "/oversikt/":   # sidan har relativa länkar till ../chatt/ och mini/

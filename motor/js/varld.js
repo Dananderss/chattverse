@@ -32,6 +32,7 @@ export const FORMER = ['Låda', 'Cylinder', 'Klot', 'Kon', 'Bord', 'Stol', 'Trap
 export const TANDNING = ['Alltid', 'När det är mörkt', 'Släckt'];
 export const TYPSNITT = ['Arial', 'Arial Black', 'Comic Sans MS', 'Courier New', 'Georgia', 'Impact',
   'Segoe Script', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
+const SKARP = 120;   // bildpunkter per meter som en bild i ett bildspel behöver
 const METER_PER_TEXTUR = 2;
 const lika = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const kopia = o => o == null ? null : structuredClone(o);
@@ -379,7 +380,8 @@ const BYGG = {
     const visa = (t, bredd, hojdPx) => {
       t.colorSpace = THREE.SRGBColorSpace; material.map = t; material.color.set('#ffffff'); material.needsUpdate = true;
       const f = (bredd / hojdPx) / ((b * 0.95) / (hojd * 0.93));   // behåll bildens proportioner
-      p.scale.set(Math.min(1, f), Math.min(1, 1 / f), 1);
+      // I ett bildspel visas en liten bild mindre, så att den inte blir suddig.
+      const matt = o.bildspel ? Math.min(1, Math.max(bredd / (b * 0.95), hojdPx / (hojd * 0.93)) / SKARP) : 1; p.scale.set(Math.min(1, f) * matt, Math.min(1, 1 / f) * matt, 1);
     };
     if (o.bildspel) return bildspel(g, o, visa);
     if (sort === 'image') new THREE.TextureLoader().load(url, t => visa(t, t.image.width, t.image.height));
