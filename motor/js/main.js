@@ -93,4 +93,4 @@ function steg(dt) {
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
 uppslag.gaTill = id => { if (farBygga()) { if (!spelare.flyger) byggLage(true); bygg.markera(id); bygg.flygTill(id); } };
-window.verse = { jag, andra, arkiv, uppslag, karaktarer, poster, liv, hissar, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen
+window.verse = { jag, andra, arkiv, uppslag, hissar, THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen
