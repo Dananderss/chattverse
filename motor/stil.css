@@ -72,3 +72,30 @@ input::-webkit-inner-spin-button{display:none}
 textarea{font:inherit;padding:4px 6px;border:1px solid #a9a69e;border-radius:5px;resize:vertical;min-width:0;background:#fff;color:inherit;field-sizing:content}
 #dialogfraga{background:#fff3cd;padding:10px;border-radius:6px}
 button:disabled{opacity:.45;cursor:default}
+#maklare{position:fixed;left:0;top:0;bottom:0;width:330px;padding:14px;background:#f6f4ef;display:flex;flex-direction:column;gap:10px}
+#maklare header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+#msamtal,#mlista{flex:1;min-height:0;overflow:auto}
+#msamtal{display:flex;flex-direction:column;gap:8px}
+#msamtal:empty::after{content:"Fråga om något ur chatten, be om ett förslag eller ta en bild och rita på den.";color:#5b5b60}
+#mstatus:empty{display:none}
+#mform{display:flex;flex-direction:column;gap:6px}
+#mform textarea,.kort textarea{width:100%}
+.inlagg{padding:8px 11px;border-radius:9px;background:#fff;border:1px solid #cfcbc1;overflow-wrap:anywhere;flex:none}
+.inlagg.dan{background:#dfe8fb;border-color:#b9caf0;margin-left:24px}
+.inlagg.notis{background:none;border:0;color:#5b5b60;padding:0 4px;font-size:13px}
+.inlagg.fel{background:#fbe3df;border-color:#e5b4ab}
+.inlagg p,.kort p{margin:0 0 6px;white-space:pre-wrap}
+.inlagg>p:last-child{margin:0}
+.inlagg img,.kort img,.kallor video,.kallor audio{display:block;max-width:100%;border-radius:5px;margin:4px 0}
+.kallor{font-size:13px}.kallor summary{cursor:pointer}.kallor small{display:block;color:#5b5b60}
+.kallor div{border-top:1px solid #ddd;padding:6px 0}
+.kort{background:#fffdf6;border:1px solid #d8c98f;border-radius:8px;padding:10px;margin-top:8px;overflow-wrap:anywhere}
+.kort b{display:block;margin-bottom:4px}
+.kort .svaret{font-weight:600}
+.val{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#foto{max-width:94vw}
+#foto[open]{display:flex;flex-direction:column;gap:9px}
+#fotoduk{max-width:min(1100px,88vw);max-height:66vh;cursor:crosshair;touch-action:none;align-self:center}
+#fotofarg{width:44px}
+body:has(#maklare:not([hidden])) #klocka,body:has(#maklare:not([hidden])) #plats{left:346px}
+body:has(#maklare:not([hidden])) #replik{max-width:max(280px,calc(100vw - 680px))}

@@ -20,6 +20,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import medhjalpare
+
 HAR = Path(__file__).resolve().parent
 PRIVAT = HAR.parent / "privat"
 EXEMPEL = PRIVAT / "exempel" / "exempel.json"
@@ -191,6 +193,15 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, {"dialoger": las_dialoger(), "media": {
                     k: MIME.get(Path(v).suffix.lower(), "").split("/")[0]
                     for k, v in e["media"].items()}})
+            elif vag == "/api/medhjalpare":
+                self.skicka(200, {"status": medhjalpare.status, "poster": medhjalpare.las_poster()})
+            elif vag.startswith(("/media/chatt/", "/media/bilder/")):
+                mapp, namn = vag.split("/", 3)[2:]
+                fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER}[mapp] / Path(namn).name
+                # Bara bild, ljud och video. Delade html-filer ska aldrig köras på motorns adress.
+                if MIME.get(fil.suffix.lower(), "").split("/")[0] not in ("image", "audio", "video"):
+                    return self.skicka(403, {"fel": "Filtypen visas inte"})
+                self.skicka_fil(fil)
             elif vag.startswith("/media/"):
                 rel = exempel()["media"].get(vag[7:])
                 fil = (PRIVAT / rel).resolve() if rel else PRIVAT / "saknas"
@@ -220,6 +231,12 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, spara_textur(data["namn"], data["png"]))
             elif self.path == "/api/dialog":
                 self.skicka(200, spara_dialog(data["namn"], data["text"], data["fore"]))
+            elif self.path == "/api/fraga":
+                self.skicka(200, medhjalpare.fraga(data))
+            elif self.path == "/api/svar":
+                self.skicka(200, medhjalpare.svara(data["id"], data["val"], data.get("kommentar", "")))
+            elif self.path == "/api/till-claude":
+                self.skicka(200, medhjalpare.till_claude(data["text"], data.get("bild"), data.get("lage")))
             else:
                 self.skicka(404, {"fel": "Finns inte"})
         except json.JSONDecodeError as fel:
@@ -244,9 +261,15 @@ if __name__ == "__main__":
     KOPIOR.mkdir(exist_ok=True)
     shutil.copy2(VARLD, KOPIOR / f"varld-{time.strftime('%Y%m%d-%H%M%S')}.json")
     print(f"Verse-motorn är igång på {adress}\nStäng det här fönstret för att stänga av den.")
+    if "--utan-gemma" in sys.argv:
+        medhjalpare.status.update(lage="av", text="motorn startades utan Gemma.")
+    else:
+        threading.Thread(target=medhjalpare.starta, daemon=True).start()
     if "--tyst" not in sys.argv:
         webbrowser.open(adress)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        medhjalpare.stang()

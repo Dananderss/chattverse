@@ -30,6 +30,18 @@ Kim (arg): En arg replik
 
 Humören är lugn, glad, skratt, arg, ropar, ledsen, stel och viskar. De styr rösten och pratbubblans kontur.
 
+## Mäklaren
+
+Medhjälparen i byggläget, knappen "Mäklaren" eller M. Gemma körs lokalt i Ollama och startas av `starta.bat`.
+Motorn fungerar även utan: `python server.py --utan-gemma`. En annan modell väljs med miljövariabeln `VERSE_MODELL`.
+
+- Fråga om chatten. Mäklaren söker fram fem avsnitt och visar vilka som svaret bygger på.
+- "Föreslå något" ger ett förslag som du godkänner, ratar, sparar till senare eller kommenterar.
+- "Ta en bild" (P) tar en bild som du kan rita på och skicka till Mäklaren eller till Claude.
+- "Till Claude" sparar texten i loggen. Inget skickas automatiskt.
+
+Loggen ligger i `../privat/medhjalpare`: `LOGG.md` att läsa, `forslag.json` att ändra i, och `bilder`.
+
 ## Volym
 
 Skärmar med video har ett vrede från 0 till 10. I byggläget ställer du in grundvärdet, som sparas i
@@ -44,6 +56,6 @@ Skärmar med video har ett vrede från 0 till 10. I byggläget ställer du in gr
 - `sakerhetskopior/`: världen kopieras hit vid varje start. Följer inte med till GitHub.
 - `../privat/dialoger/`: dialogerna. Följer inte med till GitHub.
 - `../privat/exempel/exempel.json`: vilka mediefiler skärmarna kan visa. Följer inte med till GitHub.
-- `server.py`: den lokala servern. `js/`: motorn. `lib/`: three.js 0.188 (MIT).
+- `server.py`: den lokala servern. `medhjalpare.py`: Mäklaren. `js/`: motorn. `lib/`: three.js 0.188 (MIT).
 
 `varld.json` är publik på GitHub. Skriv inget privat i namn på hus och skyltar.

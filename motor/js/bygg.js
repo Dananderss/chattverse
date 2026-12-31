@@ -69,6 +69,7 @@ export class Bygg {
   }
   klick(e) {
     document.activeElement?.blur();
+    if (this.maklare?.oppen && this.straleFran(e).intersectObject(this.maklare.figur, true).length) return $('mtext').focus({ preventScroll: true });
     for (const t of this.straleFran(e).intersectObject(this.varld.rot, true)) {
       let x = t.object; while (x && !x.userData.id) x = x.parent;
       if (x) return this.markera(this.varld.objekt[x.userData.id].last ? null : x.userData.id);

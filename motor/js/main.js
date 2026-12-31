@@ -4,6 +4,7 @@ import { Himmel } from './himmel.js';
 import { Spelare, skriver } from './spelare.js';
 import { Dialog } from './dialog.js';
 import { Bygg } from './bygg.js';
+import { Maklare, Foto } from './maklare.js';
 import { Manus } from './manus.js';
 import { Rita } from './rita.js';
 
@@ -22,6 +23,8 @@ try { await varld.ladda(); } catch (e) { sagTill(`Kunde inte läsa världen: ${e
 const himmel = new Himmel(scen, varld), spelare = new Spelare(kamera, duk, varld), dialog = new Dialog(varld, kamera, duk);
 const bygg = new Bygg(scen, kamera, duk, varld, spelare, himmel); new Rita(varld, bygg);
 const manus = new Manus(varld, dialog); Object.assign(bygg, { manus, dialog });
+const foto = new Foto(rit, scen, kamera, bygg), maklare = new Maklare({ scen, kamera, varld, spelare, himmel, dialog, bygg, foto });
+foto.maklare = bygg.maklare = maklare;
 himmel.tid = varld.data.klockan ?? 12;
 spelare.stallTill(varld.data.start.pos, varld.data.start.vrid);
 bygg.vaxla(false);
@@ -30,7 +33,7 @@ let igang = false;
 const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = spelare.aktiv = true; $('start').hidden = true; las(); }
 function byggLage(pa) {
-  igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; bygg.vaxla(pa);
+  igang = true; $('start').hidden = true; spelare.aktiv = true; dialog.avbryt(); spelare.flyger = pa; spelare.fart = 0; bygg.vaxla(pa); maklare.byggLage(pa);
   if (pa) document.exitPointerLock?.(); else { spelare.pos.y = Math.min(spelare.pos.y, 60); las(); }
 }
 $('ga').onclick = gaIn;
@@ -52,4 +55,4 @@ function steg(dt) {
   rit.render(scen, kamera);
 }
 rit.setAnimationLoop(() => { const nu = performance.now(), dt = Math.min(0.05, (nu - forra) / 1000); forra = nu; steg(dt); });
-window.verse = { THREE, varld, himmel, spelare, dialog, bygg, manus, kamera, rit, steg };   // för felsökning i konsolen
+window.verse = { THREE, varld, himmel, spelare, dialog, bygg, manus, maklare, foto, kamera, rit, steg };   // för felsökning i konsolen

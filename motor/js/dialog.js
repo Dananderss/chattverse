@@ -64,7 +64,8 @@ export class Dialog {
     b.hidden = p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.3;
     if (b.hidden) return;
     const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight, kant = 24;
-    const vx = THREE.MathUtils.clamp(x - w / 2, kant, Math.max(kant, innerWidth - w - kant)), vy = THREE.MathUtils.clamp(y - h - 22, kant, Math.max(kant, innerHeight - h - 160));
+    const v0 = $('maklare').hidden ? kant : 354, h0 = innerWidth - w - ($('panel').hidden ? kant : 314);   // inte under panelerna
+    const vx = THREE.MathUtils.clamp(x - w / 2, v0, Math.max(v0, h0)), vy = THREE.MathUtils.clamp(y - h - 22, kant, Math.max(kant, innerHeight - h - 160));
     b.style.transform = `translate(${Math.round(vx)}px,${Math.round(vy)}px)`;
     const [form, pil] = $('bubbelram').children, humor = n.r.humor;
     form.setAttribute('d', kontur(w, h, humor, this.stilla.matches ? 0 : this.tid, n.prat > 0));

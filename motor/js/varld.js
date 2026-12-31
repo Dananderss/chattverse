@@ -171,6 +171,12 @@ export class Varld {
     g.updateMatrixWorld(true);
   }
 
+  // En figur som inte hör till världsfilen och som man inte krockar med.
+  losFigur(o) {
+    const g = new THREE.Group(); BYGG.figur.call(this, g, o, 'los');
+    this.hinder = this.hinder.filter(h => h.id !== 'los'); return g;
+  }
+
   // En låda med botten i y. Är den fast går den inte att gå igenom.
   lada(g, id, material, [b, h, d], [x, y, z], fast = true) {
     const geo = new THREE.BoxGeometry(b, h, d), uv = geo.attributes.uv;

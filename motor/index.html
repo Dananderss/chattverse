@@ -55,8 +55,34 @@
     <input type="range" id="tid" min="0" max="24" step="0.05">
     <label class="kryss"><input type="checkbox" id="tidstopp"> Stoppa tiden</label>
   </fieldset>
+  <button id="maklarknapp" title="M">Mäklaren</button>
   <div class="rad"><button id="manusknapp">Dialoger</button><button id="rita">Rita texturer</button></div>
 </aside>
+
+<aside id="maklare" hidden>
+  <header><b>Mäklaren</b><span><button id="mhamta">Kom hit</button> <button id="mstang" title="M">Stäng</button></span></header>
+  <div class="rad verktyg"><button data-flik="samtal">Samtal</button><button data-flik="forslag">Förslag</button></div>
+  <div id="msamtal" aria-live="polite"></div>
+  <div id="mlista" hidden>
+    <label>Visa <select id="mfilter"><option value="vantar">Väntar på svar</option><option value="godkant">Godkänt</option><option value="ja_och">Ja, och</option><option value="nej_men">Nej, men</option><option value="kanske">Kanske senare</option><option value="ratat">Ratat</option><option value="dan">Till Claude</option><option value="alla">Alla</option></select></label>
+    <div id="mkort"></div>
+  </div>
+  <p id="mstatus" class="svag" role="status"></p>
+  <div class="rad"><button id="mforslag">Föreslå något</button><button id="mfoto" title="P">Ta en bild</button></div>
+  <form id="mform">
+    <textarea id="mtext" rows="2" placeholder="Fråga om chatten eller bygget" aria-label="Skriv till Mäklaren"></textarea>
+    <div class="rad"><button type="button" id="mclaude" title="Sparas i loggen">Till Claude</button><button id="mfraga" class="pa">Fråga Mäklaren</button></div>
+  </form>
+</aside>
+
+<dialog id="foto">
+  <div class="rad fotorad"><span><button data-foto="penna">Penna</button> <button data-foto="pil">Pil</button> <button data-foto="ring">Ring</button> <button data-foto="text">Text</button></span>
+    <span class="rad"><input type="color" id="fotofarg" value="#ff2d2d" aria-label="Färg"><button id="fotoangra">Ångra</button></span></div>
+  <label id="fototextrad" hidden>Text <input id="fototext" value="Här!"></label>
+  <canvas id="fotoduk"></canvas>
+  <label>Kommentar <input id="fotonotis" placeholder="Vad vill du visa?"></label>
+  <div class="rad"><button id="fotostang">Stäng</button><span><button id="fotofraga">Fråga Mäklaren</button> <button id="fotoclaude" class="pa">Till Claude</button></span></div>
+</dialog>
 
 <dialog id="maleri">
   <div class="malrad">
