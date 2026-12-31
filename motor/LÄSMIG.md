@@ -19,7 +19,12 @@ och F ändrar storlek.
   växlar rutnätet.
 - 1, 2 och 3 visar pilarna för flytta, vrid och storlek.
 - Sifferfälten: dra i sidled, Shift för precision, Ctrl för jämna steg, klicka för att skriva.
-- Ctrl+Z ångrar, Ctrl+Shift+Z eller Ctrl+Y gör om, 200 steg. Ctrl+D kopierar, Delete tar bort.
+- Ctrl+Z ångrar, Ctrl+Shift+Z eller Ctrl+Y gör om, 200 steg. Ctrl+D dubblerar, Delete tar bort.
+- Ctrl+C kopierar det markerade, Ctrl+X klipper ut och Ctrl+V klistrar in vid pekaren, på mark, bord eller vägg. Det
+  utklippta står kvar tills du klistrar in, och är sedan samma objekt på en ny plats.
+- "Flytta till" i högerklicksmenyn eller i redigeraren ställer objektet på en ledig plats i till exempel Gruvan. Du kan
+  också markera det och skriva "Placera detta i Gruvan" till Mäklaren. Det går även när Gemma är avstängd.
+- Föremål utan plats står i Lager, vid Södra ringen.
 - End ställer det markerade på ytan under och Home på ytan över.
 - "Fäst mot ytor" (Shift+Tab): med G följer objektet pekaren och ställer sig på golv och bord, mot väggar och
   under tak.
@@ -108,6 +113,11 @@ eller ändrade versioner ligger i mappen `aldre`. Gästen ser dem inte. `uppslag
 Under "Lägg till" ligger de färdiga objekten med bild, sorterade i kategorier. De flyttas, vrids och färgas som
 allt annat. Tavlor, fotokollaget och datorn har avsnittet "Bild", där du väljer en textur till ramen. Hur nya
 objekt byggs står i `objekt/LÄSMIG.md`.
+
+Modeller som inte får ligga på GitHub läses ur `../privat/objekt`, och objekt som använder dem blir privata.
+
+Under "Skylt och kategori" kan ett objekt få en länk till ett klipp på Youtube. Det spelas med E när man står nära och
+kräver internet. En länk som `...&t=2030s` börjar där. Objektet blir privat, så att länken inte hamnar på GitHub.
 
 ## Insidan på hus
 

@@ -43,7 +43,7 @@ document.body.classList.toggle('gast', !!jag.gast); maklare.gast = varld.gast = 
 if (jag.gast) { $('tabrad').hidden = !jag.bygg; $('gastnot').hidden = false; $('gastnot').textContent = `Välkommen, ${jag.namn}. Det du skriver till Mäklaren sparas på Dans dator, och Dan kan läsa det.`; } else new Gastruta(varld);
 $('arkivknapp').onclick = () => arkiv.visa();
 const uppslag = new Uppslag({ varld, bygg, arkiv, namn: jag.namn }); $('uppslagknapp').onclick = () => uppslag.visa(); $('uppslagsrad').hidden = !!jag.gast;
-maklare.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };
+maklare.vidStang = dialog.klipp.vidStang = arkiv.vidStang = uppslag.vidStang = () => { if (igang && !document.querySelector('dialog[open]') && !spelare.flyger && !jag.redigerar) las(); };
 
 const las = () => { const p = duk.requestPointerLock?.(); p?.catch?.(() => {}); };
 function gaIn() { igang = andra.igang = spelare.aktiv = true; $('start').hidden = true; las(); }

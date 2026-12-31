@@ -26,23 +26,27 @@ export class Modeller {
     const svar = await fetch(`${this.mapp}/objekt.json`);
     if (!svar.ok) throw new Error('objekt.json gick inte att läsa');
     this.katalog = await svar.json();
+    // Modeller som bara finns på Dans dator, i privat/objekt. Objekt som använder dem blir privata.
+    const egna = await fetch('/privatobjekt/objekt.json').then(s => s.ok ? s.json() : {}).catch(() => ({}));
+    for (const [k, v] of Object.entries(egna)) this.katalog[k] = { ...v, mapp: '/privatobjekt', privat: true };
   }
 
   // Ett nytt objekt till "Lägg till".
-  mall(modell) { const k = this.katalog[modell]; return { typ: 'modell', modell, namn: k.namn, kategori: k.kategori, storlek: [...k.storlek], farg: k.farg }; }
+  mall(modell) { const k = this.katalog[modell]; return { typ: 'modell', modell, namn: k.namn, kategori: k.kategori, storlek: [...k.storlek], farg: k.farg, ...(k.privat && { privat: true }) }; }
 
   // Hur blank objektets egen färg är från början, för reglaget i redigeraren.
   grov(modell) { const m = this.klara.get(modell)?.find(d => d.mat.name === 'Farg'); return m ? Math.round(m.mat.roughness * 100) / 100 : 1; }
 
   hamta(modell) {
     if (!this.filer.has(modell)) {
-      const fil = new GLTFLoader().loadAsync(`${this.mapp}/${encodeURIComponent(modell)}.glb`).then(({ scene }) => {
+      const fil = new GLTFLoader().loadAsync(`${this.katalog[modell]?.mapp ?? this.mapp}/${encodeURIComponent(modell)}.glb`).then(({ scene }) => {
         scene.updateMatrixWorld(true);
         const delar = [];
         scene.traverse(m => {
           if (!m.isMesh) return;
           const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
-          if (!m.material.name.startsWith('Bild')) laggUt(geo);
+          if (m.material.map) { /* har en egen bild i filen, till exempel en pixelfigur */ }
+          else if (!m.material.name.startsWith('Bild')) laggUt(geo);
           else { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }   // glb räknar uppifrån, motorns texturer nerifrån
           delar.push({ geo, mat: m.material });
         });
@@ -56,6 +60,7 @@ export class Modeller {
 
   materialFor(o, m) {
     const alla = this.varld.material, bild = o.bilder?.[m.name];
+    if (m.map && !bild) return m;
     if (bild) return alla.hamta('#ffffff', bild, { roughness: 0.7 });
     if (m.name === 'Farg') return alla.hamta(o.farg || this.katalog[o.modell].farg, o.textur,
       { roughness: o.roughness ?? m.roughness, metallic: o.metallic ?? m.metalness, alpha: o.alpha, emission: o.emission });

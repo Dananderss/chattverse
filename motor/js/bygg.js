@@ -8,8 +8,10 @@ import { vrede } from './vrede.js';
 import { tal } from './falt.js';
 import { kategori } from './kategori.js';
 import { Meny } from './meny.js';
+import { youtube } from './klipp.js';
 import { Modal, ORD, TECKEN } from './modal.js';
 import { skriver } from './spelare.js';
+import { ledigt, platser } from './plats.js';
 
 const $ = id => document.getElementById(id);
 const avrunda = (x, n = 100) => Math.round(x * n) / n;
@@ -29,6 +31,9 @@ export class Bygg {
     varld.vidBygge = id => { if (id === this.id) { this.ramen(); this.falt(varld.objekt[id]); } };
     varld.vidAndring = () => { this.lista(); this.stegen(); if (this.id && !varld.objekt[this.id]) this.markera(null); else this.markera(this.id); };
 
+    this.urklipp = null; this.pekare = null;   // urklipp: { id, o, klippt }
+    duk.addEventListener('pointermove', e => { this.pekare = { clientX: e.clientX, clientY: e.clientY }; });
+    duk.addEventListener('pointerleave', () => { this.pekare = null; });
     duk.addEventListener('pointerdown', e => { if (this.pa && e.button === 0 && !g.axis && !this.maklare?.taTag(e)) this.klick(e); });
     // Högerklick öppnar menyn. Under G, R och F avbryter det i stället, och det sköter modalen.
     let hoger = null;
@@ -50,6 +55,8 @@ export class Bygg {
       if (!this.pa || skriver()) return;
       if (e.ctrlKey && (e.code === 'KeyZ' || e.code === 'KeyY')) { e.preventDefault(); return this.angra(e.code === 'KeyY' || e.shiftKey ? 1 : -1); }
       if (e.ctrlKey && e.code === 'KeyD') { e.preventDefault(); return this.kopiera(); }
+      const u = e.ctrlKey && !e.shiftKey && !e.altKey && { KeyC: () => this.tillUrklipp(false), KeyX: () => this.tillUrklipp(true), KeyV: () => this.klistra(this.pekare) }[e.code];
+      if (u && !(e.code !== 'KeyV' && String(getSelection()))) { e.preventDefault(); if (!e.repeat) u(); return; }   // markerad text kopieras som vanligt
       if (e.ctrlKey) return;
       const l = { Digit1: 'translate', Digit2: 'rotate', Digit3: 'scale' }[e.code];
       if (l) this.lage(l);
@@ -114,8 +121,8 @@ export class Bygg {
     return null;
   }
   // Var det markerade hamnar om det ställs på, hängs i eller lutas mot ytan under pekaren.
-  motYta(e) {
-    const o = this.varld.objekt[this.id], utom = this.varld.grupper.get(this.id);
+  motYta(e, o = this.varld.objekt[this.id], id = this.id) {
+    const utom = this.varld.grupper.get(id);
     const t = this.straleFran(e).intersectObjects([...this.varld.grupper.values()].filter(g => g !== utom), true).find(x => x.face && x.object.name !== 'byggmarke' && x.distance < 200); if (!t || !o) return null;
     const n = t.face.normal.clone().transformDirection(t.object.matrixWorld), p = t.point.clone(), [b, h, d] = o.storlek, v = THREE.MathUtils.degToRad(o.rot || 0);
     if (n.y < -0.5) p.y -= h;
@@ -127,6 +134,7 @@ export class Bygg {
   hogerklick(e) {
     const t = this.under(e), o = t && this.varld.objekt[t.id], id = t?.id, plats = t && t.punkt.toArray().map(x => avrunda(x)), forraId = this.id, forra = forraId && this.varld.objekt[forraId];
     const har = [forra && !forra.last && forraId !== id && plats && [`Flytta hit ${forra.namn}`, '', () => { this.andra({ pos: plats }, forraId); this.markera(forraId); }],
+      this.urklipp && plats && [`Klistra in ${this.urklipp.o.namn}`, 'Ctrl+V', () => this.klistra(e)],
       plats && ['Hämta hit Mäklaren', '', () => { this.maklare.oppna(true); this.maklare.placera(e); }],
       ...(plats ? [{ knappar: Object.entries(TYPER).filter(([, t]) => !t.katalog).map(([typ, t]) => [`+ ${t.namn}`, '', () => this.ny(typ, plats)]) }] : [])];
     const allmant = [['Ångra', 'Ctrl+Z', () => this.angra(-1), !this.varld.historik.length], ['Gör om', 'Ctrl+Shift+Z', () => this.angra(1), !this.varld.framtid.length]];
@@ -135,7 +143,8 @@ export class Bygg {
       return this.meny.visa(e.clientX, e.clientY, o.namn, [
         ['Flytta', 'G', () => this.modal.starta('flytta')], ['Vrid', 'R', () => this.modal.starta('vrid')], ['Ändra storlek', 'F', () => this.modal.starta('storlek')], '-',
         ['Ställ på ytan under', 'End', () => this.pafot(-1)], ['Ställ på ytan över', 'Home', () => this.pafot(1)], '-',
-        ['Kopiera', 'Ctrl+D', () => this.kopiera()], ['Återställ', '', () => this.aterstall(), !this.andrat()],
+        ['Kopiera', 'Ctrl+C', () => this.tillUrklipp(false)], ['Klipp ut', 'Ctrl+X', () => this.tillUrklipp(true)], ['Klistra in här', 'Ctrl+V', () => this.klistra(e), !this.urklipp], ['Dubblera', 'Ctrl+D', () => this.kopiera()],
+        ['Flytta till …', '', () => this.meny.visa(e.clientX, e.clientY, `Flytta ${o.namn} till`, platser(this.varld).filter(([p]) => p !== id).map(([p, n]) => [n, '', () => this.flyttaTill(p, id)]))], '-', ['Återställ', '', () => this.aterstall(), !this.andrat()],
         ['Lägg till eller flytta hit …', '', () => this.meny.visa(e.clientX, e.clientY, `På ${o.namn}`, har)],
         o.typ === 'scen' && ['Redigera dialogen', '', () => this.manus.visa(o.dialog)],
         ['Prata med Mäklaren om det', '', () => { this.maklare.oppna(true); this.maklare.flik('samtal'); $('mtext').focus(); }], ['Lås', '', () => { this.andra({ last: true }, id); this.markera(null); }], '-',
@@ -216,7 +225,7 @@ export class Bygg {
     const m = this.varld.modeller, grupper = Object.groupBy(Object.entries(m.katalog), ([, k]) => k.kategori);
     $('modeller').replaceChildren(...Object.keys(grupper).sort((a, b) => a.localeCompare(b, 'sv')).map(k => el('details', {}, el('summary', {}, k, el('small', { textContent: grupper[k].length })),
       el('div', { className: 'katalog' }, ...grupper[k].map(([modell, x]) => el('button', { type: 'button', title: `Lägg till ${x.namn}`, onclick: () => this.ny('modell', null, m.mall(modell)) },
-        el('img', { src: `/objekt/bilder/${encodeURIComponent(modell)}.png`, loading: 'lazy', alt: '' }), x.namn))))));
+        el('img', { src: `${x.mapp ?? m.mapp}/bilder/${encodeURIComponent(modell)}.png`, loading: 'lazy', alt: '' }), x.namn))))));
   }
   ny(typ, plats = null, mall = null) {
     const t = mall ?? TYPER[typ], id = this.nyttId(mall?.modell ?? typ);
@@ -224,7 +233,7 @@ export class Bygg {
     const m = r.y < -0.08 ? Math.min(60, k.y / -r.y) : avst, runt = x => Math.round(x * 2) / 2;
     r.multiplyScalar(Math.max(m, avst));
     const o = { typ, namn: `${t.namn} ${id.split('-').pop()}`, pos: [runt(k.x + r.x), 0, runt(k.z + r.z)], rot: 0, storlek: [...t.storlek], farg: t.farg };
-    if (mall) Object.assign(o, { modell: mall.modell, kategori: mall.kategori });
+    if (mall) Object.assign(o, { modell: mall.modell, kategori: mall.kategori, ...(mall.privat && { privat: true }) });
     if (plats) o.pos = [...plats]; else o.pos[1] = avrunda(this.ytaUnder(o.pos[0], o.pos[2], k.y) ?? 0);
     if (typ === 'armatur') {   // hängs i taket om det finns ett
       const tak = new THREE.Raycaster(new THREE.Vector3(o.pos[0], o.pos[1] + 1, o.pos[2]), new THREE.Vector3(0, 1, 0)).intersectObject(this.varld.rot, true)[0]?.point.y ?? o.pos[1] + 3.5;
@@ -238,6 +247,33 @@ export class Bygg {
     const id = this.nyttId(o.modell ?? o.typ), ny = structuredClone(o); delete ny.last;
     ny.pos[0] = avrunda(ny.pos[0] + Math.max(1, Math.min(o.storlek[0], 20)));
     this.varld.andra([{ id, efter: ny }]); this.markera(id);
+  }
+  tillUrklipp(klippt) {
+    const o = this.varld.objekt[this.id]; if (!o || (klippt && o.last)) return this.varld.sagTill('Markera ett objekt först');
+    this.urklipp = { id: this.id, o: structuredClone(o), klippt };
+    this.varld.sagTill(`${klippt ? 'Klippte ut' : 'Kopierade'} ${o.namn}. Peka där det ska stå och tryck Ctrl+V.${klippt ? ' Det står kvar tills dess.' : ''}`, 5000);
+  }
+  // Det som är utklippt flyttas och behåller sitt id. Klistrar man in en gång till blir det en kopia.
+  klistra(e) {
+    const u = this.urklipp; if (!u) return this.varld.sagTill('Inget att klistra in. Kopiera med Ctrl+C eller klipp ut med Ctrl+X.');
+    const nu = this.varld.objekt[u.id], flyttar = u.klippt && nu && !nu.last, o = structuredClone(flyttar ? nu : u.o);
+    const pos = e && this.motYta(e, o, flyttar ? u.id : null); if (!pos) return this.varld.sagTill('Peka på marken eller en yta och tryck Ctrl+V igen');
+    const id = flyttar || (u.klippt && !nu) ? u.id : this.nyttId(o.modell ?? o.typ); if (!flyttar) delete o.last;
+    this.varld.andra([{ id, efter: { ...o, pos } }]); u.klippt = false; this.markera(id);
+    this.varld.sagTill(`${flyttar ? 'Flyttade' : 'Klistrade in'} ${o.namn}. Ctrl+Z ångrar.`);
+  }
+  // Ställer objektet på en ledig plats i huset eller på området och flyger dit. Ger false om det inte får plats.
+  flyttaTill(platsId, id = this.id) {
+    const o = this.varld.objekt[id], p = this.varld.objekt[platsId]; if (!o || o.last || !p || id === platsId) return false;
+    const pos = ledigt(this.varld, o, platsId, id);
+    if (!pos) { this.varld.sagTill(`${o.namn} får inte plats i ${p.namn}`, 5000); return false; }
+    this.andra({ pos }, id); this.markera(id); this.varld.sagTill(`Flyttade ${o.namn} till ${p.namn}. Ctrl+Z ångrar.`, 4000);
+    if (p.typ !== 'hus') { this.flygTill(id); return true; }
+    // Inne i ett hus: stå på dörrens sida om objektet, så att ingen vägg skymmer.
+    const v = THREE.MathUtils.degToRad(p.rot || 0), fram = new THREE.Vector3(Math.sin(v), 0, Math.cos(v)), z = (pos[0] - p.pos[0]) * fram.x + (pos[2] - p.pos[2]) * fram.z;
+    const a = Math.min(Math.max(...o.storlek) * 1.3 + 2.5, Math.max(1.5, p.storlek[2] / 2 - 0.7 - z)), s = this.spelare;
+    s.stallTill([pos[0] + fram.x * a, pos[1] + 0.3, pos[2] + fram.z * a], p.rot || 0); s.lut = Math.atan2(o.storlek[1] / 2 - 1.95, a);
+    return true;
   }
   taBort() { const id = this.id; if (id && !this.varld.objekt[id].last) { this.markera(null); this.varld.andra([{ id, efter: null }]); this.varld.sagTill('Borttaget. Ctrl+Z ångrar.'); } }
 
@@ -294,6 +330,7 @@ export class Bygg {
     const barn = [rad('Namn', el('input', { value: o.namn ?? '', onchange: e => { if (e.target.value.trim()) satt('namn', e.target.value.trim()); else e.target.value = o.namn; } })),
       avsnitt('Placering', true, rad('Plats', tre('pos', ['Plats X', 'Plats Y', 'Höjd över marken, Z'], -500, TECKEN)), rad('Storlek', tre('storlek', ['Bredd, X', 'Djup, Y', 'Höjd, Z'], 0.05, [1, 1, 1])),
         rad('Vridning', tal({ varde: o.rot || 0, titel: 'Vridning', min: -360, max: 360, jamnt: 15, dec: 1, enhet: '°', vidDrag: rot => dra({ rot }), vidSlut: slut, vidKlar: rot => klar({ rot }) })),
+        rad('Flytta till', el('select', { disabled: !!o.last, onchange: e => { const p = e.target.value; e.target.value = ''; this.flyttaTill(p, id); } }, el('option', { value: '', textContent: 'Välj plats' }), ...platser(this.varld).filter(([p]) => p !== id).map(([p, n]) => el('option', { value: p, textContent: n })))),
         el('div', { className: 'rad verktyg' }, el('button', { type: 'button', textContent: 'Ytan under', title: 'Ställ på ytan under, End', disabled: !!o.last, onclick: () => this.pafot(-1) }),
           el('button', { type: 'button', textContent: 'Ytan över', title: 'Ställ på ytan över, Home', disabled: !!o.last, onclick: () => this.pafot(1) }))),
       this.aterstallning(avsnitt, id)];
@@ -328,13 +365,14 @@ export class Bygg {
     $('kategorier').replaceChildren(...[...new Set(Object.entries(this.varld.objekt).map(([i, x]) => kategori(x, i)))].map(k => el('option', { value: k })));
     barn.push(avsnitt('Skylt och kategori', false, kryss('skylt', 'Skylt med namnet'), ...(o.skylt ? [rad('Typsnitt', val('typsnitt', TYPSNITT)), rad('Textfärg', farg('skyltfarg', '#ffffff')), rad('Skyltfärg', farg('skyltbakgrund', '#26282c'))] : []),
       el('label', { className: 'kryss', title: o.privat ? 'Ett privat objekt kan inte bli publikt igen i motorn' : 'Sparas i mappen privat i stället för i världsfilen på GitHub' }, el('input', { type: 'checkbox', checked: !!o.privat, disabled: !!o.privat, onchange: () => satt('privat', true) }), 'Privat, sparas bara på Dans dator'),
+      rad('Klipp på Youtube', el('input', { value: o.lank ?? '', placeholder: 'Länk, spelas med E', title: 'Objektet blir privat, så att länken inte hamnar på GitHub', onchange: e => { const v = e.target.value.trim(); if (v && !youtube(v)) { e.target.value = o.lank ?? ''; return this.varld.sagTill('Det ser inte ut som en länk till Youtube'); } this.andra(v ? { lank: v, privat: true } : { lank: null }, id); } })),
       rad('Kategori', kat), rad('Typ', el('span', { textContent: (o.modell && this.varld.modeller.katalog[o.modell]?.namn) || TYPER[o.typ]?.namn || o.typ })), kryss('last', 'Låst, går inte att klicka på')));
     const onskan = el('textarea', { rows: 1, placeholder: 'Till exempel: ge bordet en vas', ariaLabel: 'Önskemål till Claude om objektet', value: this.onskan[id] ?? '', oninput: e => { this.onskan[id] = e.target.value; } });
     barn.push(avsnitt('Önskemål till Claude', false, onskan, el('button', { type: 'button', textContent: 'Spara i loggen', onclick: async () => {
       const t = onskan.value.trim(); if (!t) return onskan.focus();
       const p = await this.maklare.tillClaude(t, null, true); if (p) { delete this.onskan[id]; onskan.value = ''; this.varld.sagTill(`Sparat som ${p.id}. Claude läser loggen när du skriver i projekttråden.`, 5000); }
     } })));
-    barn.push(el('div', { className: 'rad' }, el('button', { type: 'button', textContent: 'Kopiera', title: 'Ctrl+D', onclick: () => this.kopiera() }),
+    barn.push(el('div', { className: 'rad' }, el('button', { type: 'button', textContent: 'Dubblera', title: 'Ctrl+D', onclick: () => this.kopiera() }),
       el('button', { type: 'button', textContent: 'Ta bort', title: 'Delete', disabled: !!o.last, onclick: () => this.taBort() })));
     f.replaceChildren(...barn);
   }

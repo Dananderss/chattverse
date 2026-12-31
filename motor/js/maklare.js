@@ -5,6 +5,7 @@ import { HUMOR } from './replik.js';
 import { skriver } from './spelare.js';
 import { rader as chattrader } from './arkiv.js';
 import { Skapa } from './skapa.js';
+import { tolkaFlytt } from './plats.js';
 
 const $ = id => document.getElementById(id);
 const el = (namn, egenskaper = {}, ...barn) => { const e = Object.assign(document.createElement(namn), egenskaper); e.append(...barn); return e; };
@@ -141,6 +142,7 @@ export class Maklare {
   async fraga({ text = '', forslag = false, bild = null }) {
     if (this.tanker) return;
     this.oppna(true); this.flik('samtal');
+    if (text && !bild && this.flytt(text)) return;
     this.inlagg('dan', text || (forslag ? 'Föreslå något.' : 'Titta på den här bilden.'), bild && `data:image/png;base64,${bild}`);
     const start = Date.now(); this.tanker = setInterval(() => { $('mstatus').textContent = `Mäklaren tänker, ${Math.round((Date.now() - start) / 1000)} s`; }, 250);
     $('mstatus').textContent = 'Mäklaren tänker'; this.ritaStatus();
@@ -163,6 +165,13 @@ export class Maklare {
     } catch (e) { this.inlagg('fel', e.message); }
     clearInterval(this.tanker); this.tanker = null; $('mstatus').textContent = ''; await this.hamtaPoster();
     $('msamtal').scrollTop = 1e9;
+  }
+  // "Placera detta i Gruvan" görs direkt med det som är markerat. Allt som är mer invecklat får Gemma läsa.
+  flytt(text) {
+    const m = this.bygg.pa && tolkaFlytt(text, this.varld); if (!m) return false;
+    const id = this.bygg.id, o = this.varld.objekt[id]; this.inlagg('dan', text);
+    const svar = !o ? 'Markera föremålet först, så vet jag vad som ska flyttas.' : this.bygg.flyttaTill(m.plats) ? `${o.namn} har fått tillträde till ${m.namn}. Ångra med Ctrl+Z om läget inte passar.` : `Jag får tyvärr inte in ${o.namn} i ${m.namn}. Det är fullt, eller så är föremålet för stort.`;
+    this.inlagg('maklaren', svar); if (o) this.star = false; this.sag(svar, 'glad'); return true;
   }
   async tillClaude(text, bild = null, tyst = false) {
     try {

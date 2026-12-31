@@ -1,6 +1,7 @@
 // Spelar upp dialoger, ritar pratbubblan och sköter ljudet på skärmarna.
 import * as THREE from 'three';
 import { HUMOR, kontur } from './replik.js';
+import { Klipp, youtube } from './klipp.js';
 
 const $ = id => document.getElementById(id);
 const MITT = new THREE.Vector2();
@@ -8,6 +9,7 @@ const MITT = new THREE.Vector2();
 export class Dialog {
   constructor(varld, kamera, duk, spelare) {
     Object.assign(this, { varld, kamera, spelare, paus: false, nu: null, nara: null, sikte: null, tid: 0 });
+    this.klipp = new Klipp(spelare); this.naraKlipp = null;
     this.stilla = matchMedia('(prefers-reduced-motion: reduce)');
     this.strale = new THREE.Raycaster(); this.strale.far = 6;
     $('rpaus').onclick = () => this.pausa(); $('rslut').onclick = () => this.avbryt();
@@ -22,6 +24,7 @@ export class Dialog {
   tryck() {   // tangenten E
     if (this.nu) return this.visa(this.nu.i + 1);
     if (this.nara) this.spela(this.varld.dialoger[this.varld.objekt[this.nara].dialog], this.nara);
+    else if (this.naraKlipp) this.klipp.visa(this.varld.objekt[this.naraKlipp]);
   }
   // scen är platsen man måste vara nära. Utan den spelas dialogen var man än är.
   spela(d, scen = null, i = 0) { this.avbryt(); this.nu = { d, scen }; this.visa(i); }
@@ -96,10 +99,11 @@ export class Dialog {
 
   uppdatera(dt, pos, igang) {
     if (!this.paus) this.tid += dt;
-    this.nara = null; let plats = '', yta = Infinity;
+    this.nara = this.naraKlipp = null; let narmast = Infinity, plats = '', yta = Infinity;
     for (const [id, o] of Object.entries(this.varld.objekt)) {
       const dx = pos.x - o.pos[0], dz = pos.z - o.pos[2];
       if (o.typ === 'scen' && this.varld.dialoger[o.dialog] && Math.hypot(dx, dz) < Math.max(o.storlek[0], o.storlek[2]) / 2) this.nara = id;
+      if (o.lank && Math.hypot(dx, dz) < Math.min(narmast, Math.max(o.storlek[0], o.storlek[2]) / 2 + 2) && Math.abs(pos.y - o.pos[1]) < 3 && youtube(o.lank)) { this.naraKlipp = id; narmast = Math.hypot(dx, dz); }
       if (o.skylt && o.storlek[0] * o.storlek[2] < yta) {
         const r = THREE.MathUtils.degToRad(o.rot || 0), x = dx * Math.cos(r) - dz * Math.sin(r), z = dx * Math.sin(r) + dz * Math.cos(r);
         if (Math.abs(x) < o.storlek[0] / 2 && Math.abs(z) < o.storlek[2] / 2) { plats = o.namn; yta = o.storlek[0] * o.storlek[2]; }
@@ -108,7 +112,7 @@ export class Dialog {
     if (!plats && Math.abs(pos.x) < 30 && Math.abs(pos.z) < 30 && this.varld.objekt.torget) plats = this.varld.objekt.torget.namn;
     $('plats').textContent = plats;
     this.siktaPaVrede(igang);
-    $('tips').textContent = !igang ? this.byggtext?.() || '' : this.sikte ? 'Vrid med mushjulet, eller håll vänster musknapp och dra' : this.nu ? (this.paus ? 'Pausad. Q: fortsätt, E: nästa replik' : 'E: nästa replik, Q: pausa') : this.nara ? 'E: lyssna' : '';
+    $('tips').textContent = !igang ? this.byggtext?.() || '' : this.sikte ? 'Vrid med mushjulet, eller håll vänster musknapp och dra' : this.nu ? (this.paus ? 'Pausad. Q: fortsätt, E: nästa replik' : 'E: nästa replik, Q: pausa') : this.nara ? 'E: lyssna' : this.naraKlipp ? 'E: spela klippet' : '';
 
     const n = this.nu;
     if (n) {

@@ -1,4 +1,8 @@
 {
+  "lagerhylla": {"namn": "Lagerhylla", "kategori": "Lager", "storlek": [2.99, 3.6, 0.98], "farg": "#e0701f", "bilder": [], "hinder": null},
+  "lastpall": {"namn": "Lastpall med kartonger", "kategori": "Lager", "storlek": [1.2, 1.014, 0.8], "farg": "#dadada", "bilder": [], "hinder": null},
+  "roswell-monter": {"namn": "Roswell-monter", "kategori": "Museum", "storlek": [1.3, 1.675, 0.8], "farg": "#3a2c26", "bilder": [], "hinder": null},
+  "talarstol": {"namn": "Talarstol", "kategori": "Museum", "storlek": [0.72, 1.454, 0.56], "farg": "#7a4f2e", "bilder": [], "hinder": null},
   "skrivbord": {"namn": "Skrivbord", "kategori": "Möbler och inredning", "storlek": [1.8, 0.75, 0.8], "farg": "#8a6446", "bilder": [], "hinder": null},
   "kontorsstol": {"namn": "Kontorsstol", "kategori": "Möbler och inredning", "storlek": [0.602, 1.118, 0.612], "farg": "#2f8f57", "bilder": [], "hinder": null},
   "dator": {"namn": "Dator med skärm", "kategori": "Föremål", "storlek": [0.55, 0.505, 0.651], "farg": "#dadada", "bilder": ["Bild"], "hinder": null},

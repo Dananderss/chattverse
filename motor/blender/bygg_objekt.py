@@ -495,7 +495,8 @@ def svep(punkter, m, n=14, steg=6):
             radier.append(r[i] + (r[i + 1] - r[i]) * t)
     mitt.append(p[-1])
     radier.append(r[-1])
-    upp, snitt = Vector((0, 0, 1)), []
+    rakt_upp = abs((mitt[1] - mitt[0]).normalized().z) > 0.9
+    upp, snitt = Vector((0, 1, 0) if rakt_upp else (0, 0, 1)), []
     for i, (q, rad) in enumerate(zip(mitt, radier)):
         fram = (mitt[min(i + 1, len(mitt) - 1)] - mitt[max(i - 1, 0)]).normalized()
         upp = (upp - fram * upp.dot(fram)).normalized()   # följer med kurvan utan att vrida sig
@@ -577,7 +578,142 @@ def sjoormen():
 
 
 # hinder: None = hela lådan, [] = går att gå igenom, annars [bredd, höjd, djup, x, y, z] i motorns axlar
+def text(t, h, plats, m, rot=(90, 0, 0), tjock=0.004):
+    """Upphöjd text, centrerad. Står upp mot -Y från början."""
+    c = bpy.data.curves.new("t", "FONT")
+    c.body, c.size, c.extrude, c.align_x, c.align_y, c.resolution_u = t, h, tjock, "CENTER", "CENTER", 2
+    c.materials.append(m)
+    o = bpy.data.objects.new("t", c)
+    bpy.context.scene.collection.objects.link(o)
+    o.matrix_world = Matrix.LocRotScale(Vector(plats), Euler([math.radians(r) for r in rot]), None)
+    delar.append(o)
+
+
+def kartong(b, d, h, plats, rot=0):
+    x, y, z = plats
+    lada(b, d, h, plats, mat("Kartong", "#b58d5e", 0.9), (0, 0, rot), 0.004)
+    lada(b + 0.003, 0.05, 0.004, (x, y, z + h), mat("Tejp", "#d9c08c", 0.4), (0, 0, rot), 0)
+
+
+def pall(x, y, z):
+    t = mat("Pallvirke", "#c19a66", 0.85)
+    for i in range(5):
+        lada(1.2, 0.12, 0.022, (x, y - 0.34 + i * 0.17, z + 0.122), t)
+    for i in (-1, 0, 1):
+        lada(0.1, 0.8, 0.022, (x + i * 0.54, y, z + 0.1), t)
+        lada(0.1, 0.8, 0.022, (x + i * 0.54, y, z), t)
+        for j in (-1, 0, 1):
+            lada(0.1, 0.12, 0.078, (x + i * 0.54, y + j * 0.34, z + 0.022), t)
+
+
+def lagerhylla():
+    bla, orange = mat("Stolpe", "#2d5f9a", 0.5, 0.3), farg("#e0701f", 0.5)
+    for x in (-1.45, 1.45):
+        for y in (-0.45, 0.45):
+            lada(0.09, 0.07, 3.6, (x, y, 0), bla)
+        for k in range(5):
+            lada(0.03, 1.08, 0.03, (x, 0, 0.35 + k * 0.66), bla, (32 * (-1) ** k, 0, 0))
+    slump = random.Random(4)
+    for z in (1.25, 2.5):
+        for y in (-0.45, 0.45):
+            lada(2.82, 0.05, 0.12, (0, y, z - 0.12), orange)
+        for i in range(9):
+            lada(0.27, 0.98, 0.015, (-1.2 + i * 0.3, 0, z), mat("Hyllplan", "#a9a59b", 0.8), fas=0)
+    for hyll, z in enumerate((0, 1.265, 2.515)):
+        for x in (-0.7, 0.7):
+            pall(x, 0, z)
+            if slump.random() < 0.8:
+                kartong(0.52, 0.6, 0.45, (x - 0.28, 0, z + 0.144), slump.uniform(-4, 4))
+                kartong(0.45, 0.5, 0.32 if hyll else 0.5, (x + 0.28, 0.04, z + 0.144), slump.uniform(-6, 6))
+                if hyll != 1:
+                    kartong(0.36, 0.4, 0.24, (x - 0.24, 0, z + 0.6), slump.uniform(-15, 15))
+
+
+def lastpall():
+    pall(0, 0, 0)
+    for x, y, h in ((-0.3, 0, 0.5), (0.3, 0.02, 0.44)):
+        kartong(0.56, 0.72, h, (x, y, 0.144), 2 if x > 0 else -1)
+    kartong(0.5, 0.5, 0.36, (-0.22, 0.05, 0.65), 8)
+
+
+def roswell_monter():
+    """En museimonter om Roswell 1947: ett litet tefat som har störtat i öknen och en utomjording bredvid."""
+    tra_ = farg("#3a2c26", 0.45)
+    lada(1.3, 0.8, 0.1, (0, 0, 0), tra_, fas=0.01)
+    lada(1.2, 0.7, 0.75, (0, 0, 0.1), tra_, fas=0.01)
+    lada(1.3, 0.8, 0.05, (0, 0, 0.85), tra_, fas=0.01)
+    ram_ = mat("Massing", "#b08d3e", 0.3, 1)
+    for x in (-0.61, 0.61):
+        for y in (-0.36, 0.36):
+            lada(0.025, 0.025, 0.75, (x, y, 0.9), ram_, fas=0)
+    for y in (-0.36, 0.36):
+        lada(1.245, 0.025, 0.025, (0, y, 1.65), ram_, fas=0)
+    for x in (-0.61, 0.61):
+        lada(0.025, 0.72, 0.025, (x, 0, 1.65), ram_, fas=0)
+    glas = mat("Glas", "#9fc0c8", 1, alpha=0.08)   # bara på sidorna, annars blänker lamporna bort innehållet
+    for x in (-0.61, 0.61):
+        lada(0.006, 0.7, 0.75, (x, 0, 0.9), glas, fas=0)
+    # öknen
+    slump, n, sand = random.Random(47), 14, mat("Oken", "#c98f5a", 0.95)
+    hojd = lambda x, y: 0.05 + 0.025 * math.sin(x * 7 + 1) + 0.02 * math.cos(y * 9) - 0.05 * math.exp(-((x - 0.12) ** 2 + y * y) * 30)
+    horn = [(x, y, hojd(x, y)) for y in (-0.35 + 0.7 * j / n for j in range(n + 1)) for x in (-0.6 + 1.2 * i / n for i in range(n + 1))]
+    nat(horn, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)], sand, (0, 0, 0.9), slat=True)
+    for _ in range(9):
+        x, y = slump.uniform(-0.55, 0.55), slump.uniform(0.05, 0.3)
+        rund(slump.uniform(0.015, 0.04), slump.uniform(0.02, 0.05), (x, y, 0.89 + hojd(x, y)), mat("Klippa", "#96603c", 0.95), n=6, r2=0.012)
+    for x, y, h in ((-0.48, 0.18, 0.22), (0.5, 0.22, 0.17)):   # kaktusar
+        k = mat("Kaktus", "#4f7a45", 0.8)
+        svep([[x, y, 0.93, 0.022], [x, y, 0.93 + h * 0.6, 0.024], [x, y, 0.93 + h, 0.012]], k, 8, 2)
+        for s in (-1, 1):
+            svep([[x, y, 0.96 + h * 0.3, 0.013], [x + s * 0.05, y, 0.96 + h * 0.32, 0.014], [x + s * 0.055, y, 0.96 + h * 0.65, 0.008]], k, 8, 2)
+    # tefatet, på sned i kratern
+    sk, lut = mat("Tefat", "#b9bfc4", 0.25, 0.9), (0, 24, 12)
+    m_ = Matrix.LocRotScale(Vector((0.14, 0.02, 1.03)), Euler([math.radians(v) for v in lut]), None)
+    ringar([[tuple(m_ @ Vector((r * math.cos(v), r * math.sin(v), z))) for v in (2 * math.pi * k / 28 for k in range(28))]
+            for r, z in ((0.05, -0.05), (0.14, -0.035), (0.25, 0), (0.245, 0.012), (0.13, 0.04), (0.1, 0.05))], sk)
+    ringar([[tuple(m_ @ Vector((r * math.cos(v), r * math.sin(v), z))) for v in (2 * math.pi * k / 20 for k in range(20))]
+            for r, z in ((0.095, 0.045), (0.088, 0.08), (0.06, 0.11), (0.015, 0.125))], mat("Kupol", "#58b892", 0.15, glod=0.4))
+    for k in range(10):
+        v = 2 * math.pi * k / 10
+        rund(0.012, 0.01, tuple(m_ @ Vector((0.19 * math.cos(v), 0.19 * math.sin(v), 0.02))), mat("Tefatslampa", "#ffd860", 0.4, glod=3), lut, 8)
+    # utomjordingen
+    gra = mat("Utomjording", "#9fb39a", 0.6)
+    x, y, z = -0.24, -0.12, 0.925
+    svep([[x, y, z + 0.12, 0.022], [x, y, z + 0.17, 0.034], [x, y, z + 0.235, 0.028], [x, y, z + 0.26, 0.012]], gra, 10, 3)
+    for s in (-1, 1):
+        svep([[x + s * 0.016, y, z + 0.13, 0.014], [x + s * 0.02, y - 0.004, z + 0.06, 0.011], [x + s * 0.022, y - 0.012, z, 0.012]], gra, 8, 2)
+        svep([[x + s * 0.03, y, z + 0.225, 0.011], [x + s * 0.06, y - 0.01, z + 0.17, 0.008], [x + s * (0.075 if s < 0 else 0.1), y - 0.03, z + (0.1 if s < 0 else 0.24), 0.008]], gra, 8, 2)
+    ringar([[(x + b * math.cos(v), y + 0.85 * b * math.sin(v), z + h) for v in (2 * math.pi * k / 14 for k in range(14))]
+            for b, h in ((0.012, 0.25), (0.035, 0.28), (0.056, 0.33), (0.058, 0.36), (0.042, 0.39), (0.015, 0.405))], gra)
+    for s in (-1, 1):
+        nat([(0, 0, -0.022), (0.013, -0.004, 0), (0, 0, 0.022), (-0.013, -0.004, 0), (0, -0.01, 0)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], mat("Oga", "#0c0d10", 0.1), (x + s * 0.024, y - 0.047, z + 0.325), (0, s * 28, 0))
+    # skylten på framsidan
+    lada(0.8, 0.012, 0.3, (0, -0.356, 0.36), ram_, fas=0.003)
+    text("ROSWELL", 0.13, (0, -0.366, 0.54), mat("Skylttext", "#241a14", 0.7))
+    text("NEW MEXICO  1947", 0.052, (0, -0.366, 0.43), mat("Skylttext", "#241a14", 0.7))
+
+
+def talarstol():
+    t, mork = farg("#7a4f2e", 0.45), mat("Morkt tra", *MORKTRA)
+    lada(0.72, 0.56, 0.08, (0, 0, 0), mork, fas=0.012)
+    ringar([[(-b, -0.2, z), (b, -0.2, z), (b, 0.2, z), (-b, 0.2, z)] for b, z in ((0.26, 0.08), (0.22, 0.3), (0.24, 0.8), (0.3, 1.02))], t)
+    delar[-1].data.polygons.foreach_set("use_smooth", [False] * len(delar[-1].data.polygons))
+    lada(0.7, 0.52, 0.035, (0, 0, 1.07), t, (-17, 0, 0), 0.008)
+    lada(0.7, 0.025, 0.05, (0, 0.255, 1.01), mork, (-17, 0, 0), 0.005)
+    nat([(-0.2, -0.14, 0), (0, -0.14, 0.012), (0.2, -0.14, 0), (0.2, 0.14, 0), (0, 0.14, 0.012), (-0.2, 0.14, 0)], [(0, 1, 4, 5), (1, 2, 3, 4)], mat("Papper", "#f1ecdd", 0.9), (0, 0.01, 1.109), (-17, 0, 0))
+    # mikrofon på svanhals och en liten högtalare i fronten
+    svep([[0.24, -0.16, 1.13, 0.008], [0.24, -0.2, 1.3, 0.007], [0.18, -0.12, 1.42, 0.007], [0.1, 0.0, 1.43, 0.008]], stal(), 8, 5)
+    svep([[0.115, -0.02, 1.43, 0.016], [0.09, 0.02, 1.428, 0.026], [0.05, 0.08, 1.42, 0.026], [0.03, 0.11, 1.415, 0.01]], svart(), 12, 3)
+    lada(0.3, 0.03, 0.3, (0, -0.225, 0.42), svart(), fas=0.01)
+    for r, y, m in ((0.115, -0.242, stal()), (0.1, -0.246, mat("Kon", "#33353a", 0.9)), (0.035, -0.252, stal())):
+        rund(r, 0.01, (0, y + 0.01, 0.57), m, (90, 0, 0), 24)
+
+
 ALLA = {
+    "lagerhylla": (lagerhylla, "Lagerhylla", "Lager", None),
+    "lastpall": (lastpall, "Lastpall med kartonger", "Lager", None),
+    "roswell-monter": (roswell_monter, "Roswell-monter", "Museum", None),
+    "talarstol": (talarstol, "Talarstol", "Museum", None),
     "skrivbord": (skrivbord, "Skrivbord", "Möbler och inredning", None),
     "kontorsstol": (kontorsstol, "Kontorsstol", "Möbler och inredning", None),
     "dator": (dator, "Dator med skärm", "Föremål", None),
@@ -675,7 +811,7 @@ def bygg(namn, bilder, blend):
     return info
 
 
-if __name__ == "__main__":
+def huvud():
     arg = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     val = {}
     for v in ("--bilder", "--blend"):
@@ -684,10 +820,14 @@ if __name__ == "__main__":
             val[v] = arg[i + 1]
             Path(arg[i + 1]).mkdir(parents=True, exist_ok=True)
             del arg[i:i + 2]
-    UT.mkdir(exist_ok=True)
+    (UT / "bilder").mkdir(parents=True, exist_ok=True)
     fil = UT / "objekt.json"
     katalog = json.loads(fil.read_text(encoding="utf-8")) if fil.is_file() else {}
     for namn in arg or ALLA:
         katalog[namn] = bygg(namn, val.get("--bilder"), val.get("--blend"))
     rader = ",\n".join(f"  {json.dumps(k)}: {json.dumps(katalog[k], ensure_ascii=False)}" for k in ALLA if k in katalog)
     fil.write_text("{\n" + rader + "\n}\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    huvud()
