@@ -380,9 +380,12 @@ export class Liv {
   sits(s) {
     const v = s.liv.sits, id = v && this.varld.objekt[v] ? v : Object.entries(this.varld.objekt).filter(([, o]) => arSits(o) && Math.abs(o.pos[1] - s.o.pos[1]) < 1).map(([k, o]) => [Math.hypot(o.pos[0] - s.o.pos[0], o.pos[2] - s.o.pos[2]), k]).filter(x => x[0] < 6).sort((a, b) => a[0] - b[0])[0]?.[1];
     if (!id) return { y: s.o.pos[1] + 0.45, golv: s.o.pos[1], x: s.o.pos[0], z: s.o.pos[2], rot: grad(s.o.rot || 0) };   // ingen bänk: sitt där figuren står
-    const o = this.varld.objekt[id], g = this.varld.grupper.get(id), max = Math.max(0, o.storlek[0] / 2 - 0.35), x = THREE.MathUtils.clamp(lokalt(o, s.o.pos[0], s.o.pos[2])[0], -max, max), [wx, wz] = varlden(o, x, o.storlek[2] * 0.12);
-    const t = new THREE.Raycaster(new THREE.Vector3(wx, o.pos[1] + o.storlek[1] + 0.5, wz), new THREE.Vector3(0, -1, 0), 0, o.storlek[1] + 0.6).intersectObject(g, true)[0];
-    return t ? { y: t.point.y, golv: o.pos[1], x: wx, z: wz, rot: grad(o.rot || 0) } : null;   // modellen kanske inte är hämtad än
+    const o = this.varld.objekt[id], g = this.varld.grupper.get(id), max = Math.max(0, o.storlek[0] / 2 - 0.35), x = THREE.MathUtils.clamp(lokalt(o, s.o.pos[0], s.o.pos[2])[0], -max, max);
+    for (const djup of [0.12, 0.06, 0.18, 0, 0.24]) {   // strålen kan gå ner mellan två ribbor i sitsen
+    const [wx, wz] = varlden(o, x, o.storlek[2] * djup), t = new THREE.Raycaster(new THREE.Vector3(wx, o.pos[1] + o.storlek[1] + 0.5, wz), new THREE.Vector3(0, -1, 0), 0, o.storlek[1] + 0.6).intersectObject(g, true)[0];
+    if (t) return { y: t.point.y, golv: o.pos[1], x: wx, z: wz, rot: grad(o.rot || 0) };
+    }
+    return null;   // modellen kanske inte är hämtad än
   }
   satt(s, p) {
     const g = s.g, h = s.o.storlek[1], djup = 0.4 * h / 1.8, ben = g.children.filter(x => x.userData.led && x.userData.led.y < h * 0.5);
