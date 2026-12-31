@@ -9,6 +9,7 @@ Servern nås bara från den här datorn. Slår man på gästlänken startar en e
 
 import base64
 import json
+import math
 import os
 import re
 import shutil
@@ -68,11 +69,37 @@ def ersatt(fil, data):
 
 def andra(andringar, gasten=None):
     """Bygger gästen antecknas det, så att Dan kan ångra just det."""
-    svar = VARLDEN.andra(andringar)
-    if gasten:
-        nej = {k["id"] for k in svar["konflikter"]}
-        gast.anteckna(GASTBYGGE, gasten, [a for a in andringar if a["id"] not in nej])
-    return svar
+    if not gasten:
+        return VARLDEN.andra(andringar)
+    gast.kontrollera_bygge(andringar)
+    utan = lambda o: o and {k: v for k, v in o.items() if k != "privat"}
+    gjort, konflikter, privata = [], [], []
+    with VARLDEN.las_:   # en i taget, så att det som antecknas är hur det verkligen var
+        for a in andringar:
+            varld = VARLDEN.las()["objekt"]
+            nu = varld.get(a["id"])
+            # Nya objekt och ny text från gästen blir privata, så att inget ur chatten hamnar på GitHub. Ångrar gästen
+            # en egen borttagning av något publikt är det inte nytt.
+            if gast.ska_bli_privat(nu, a["efter"], varld, gast.togs_bort(GASTBYGGE, a["id"])):
+                a = {**a, "efter": {**a["efter"], "privat": True}}
+                privata.append({"id": a["id"], "nu": a["efter"]})   # webbläsaren behöver veta om det
+            svar = VARLDEN.andra([a])
+            konflikter += svar["konflikter"]
+            privata += svar["privata"]
+            if not svar["konflikter"] and utan(nu) != utan(a["efter"]):
+                gjort.append({**a, "fore": nu})
+        gast.anteckna(GASTBYGGE, gasten, gjort)
+    nej = {k["id"] for k in konflikter}
+    return {"konflikter": konflikter, "privata": [p for p in privata if p["id"] not in nej]}
+
+
+def tolka(kropp):
+    """JSON från webbläsaren. NaN och oändliga tal nekas, för en fil med sådana går inte att läsa i webbläsaren sedan."""
+    def tal(text):
+        if not math.isfinite(x := float(text)):
+            raise ValueError("Ogiltigt tal")
+        return x
+    return json.loads(kropp, parse_float=tal, parse_constant=tal)
 
 
 def kontrollera_namn(namn):
@@ -153,6 +180,10 @@ class Svar(BaseHTTPRequestHandler):
 
     def far(self, vag):
         return True
+
+    def kort(self, text):
+        if self.gast and len(str(text)) > gast.TEXTTAK:
+            raise ValueError(f"Texten är för lång, högst {gast.TEXTTAK} tecken får plats")
 
     def skicka(self, kod, data):
         kropp = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -289,11 +320,19 @@ class Svar(BaseHTTPRequestHandler):
             pass  # webbläsaren bröt, till exempel när en video pausas
         except json.JSONDecodeError as fel:
             self.skicka(500, {"fel": f"JSON-fel på rad {fel.lineno}: {fel.msg}"})
+        except (ValueError, LookupError, TypeError) as fel:
+            self.skicka(400, {"fel": str(fel)})
 
     def do_POST(self):
+        # Nekas frågan är kroppen oläst, och på en öppen anslutning skulle den läsas som nästa fråga.
         if not self.tillaten():
+            self.close_connection = True
             return
-        langd = int(self.headers.get("Content-Length", 0))
+        langd = self.headers.get("Content-Length", "0")
+        if not re.fullmatch(r"[0-9]{1,12}", langd) or "Transfer-Encoding" in self.headers:
+            self.close_connection = True
+            return self.skicka(400, {"fel": "Ogiltig längd"})
+        langd = int(langd)
         if self.gast and langd > gast.STORST:
             self.close_connection = True
             return self.skicka(413, {"fel": "För stort"})
@@ -301,7 +340,7 @@ class Svar(BaseHTTPRequestHandler):
         if not self.far(self.path):
             return
         try:
-            data = json.loads(kropp)
+            data = tolka(kropp)
             if self.path == "/api/andra":
                 self.skicka(200, andra(data["andringar"], self.vem if self.gast else None))
             elif self.path == "/api/textur":
@@ -309,7 +348,7 @@ class Svar(BaseHTTPRequestHandler):
             elif self.path == "/api/dialog":
                 self.skicka(200, spara_dialog(data["namn"], data["text"], data["fore"]))
             elif self.path == "/api/figur":
-                self.skicka(200, spara_figur(self.vem, data["figur"]))
+                self.skicka(200, spara_figur(self.vem, gast.ren_figur(data["figur"]) if self.gast else data["figur"]))
             elif self.path == "/api/fraga":
                 self.skicka(200, medhjalpare.fraga(data, self.vem))
             elif self.path == "/api/sok":
@@ -326,9 +365,11 @@ class Svar(BaseHTTPRequestHandler):
             elif self.path == "/api/gast":
                 self.skicka(200, andra_gast(data))
             elif self.path == "/api/svar":
+                self.kort(data.get("kommentar", ""))
                 self.skicka(200, medhjalpare.svara(
                     data["id"], data["val"], data.get("kommentar", ""), self.vem if self.gast else None))
             elif self.path == "/api/minne":
+                self.kort(data["text"])
                 self.skicka(200, medhjalpare.spara_minne(str(data["text"]), data["fore"], self.vem))
             elif self.path == "/api/glom":
                 medhjalpare.glom(lambda rad: rad == data["rad"], self.vem)
@@ -338,19 +379,21 @@ class Svar(BaseHTTPRequestHandler):
             elif self.path == "/api/skapat":
                 self.skicka(200, comfy.svara(data["id"], data["val"], str(data.get("text", ""))))
             elif self.path == "/api/till-claude":
+                self.kort(data["text"])
                 self.skicka(200, medhjalpare.till_claude(
                     str(data["text"]), None if self.gast else data.get("bild"), data.get("lage"), self.vem))
             else:
                 self.skicka(404, {"fel": "Finns inte"})
         except json.JSONDecodeError as fel:
             self.skicka(500, {"fel": f"JSON-fel på rad {fel.lineno}: {fel.msg}"})
-        except (ValueError, KeyError, TypeError) as fel:
+        except (ValueError, LookupError, TypeError, AttributeError, RecursionError) as fel:
             self.skicka(400, {"fel": str(fel)})
 
 
 class Gastsvar(Svar):
     """Gästens server. Kräver nyckeln ur länken och släpper bara fram det som gast.py räknar upp."""
     gast = True
+    timeout = 120   # sekunder. En tyst anslutning får inte ligga kvar för alltid
 
     @property
     def vem(self):

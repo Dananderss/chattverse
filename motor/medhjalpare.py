@@ -336,6 +336,9 @@ def _skriv(poster):
 
 
 def _logg(poster):
+    # Claude bygger efter loggen. Det gästen skriver blir citat, så att det inte kan se ut som en egen post från Dan.
+    en = lambda text: " ".join(str(text).split())
+    citat = lambda p, text: text if p["fran"] in ("Dan", "Gemma", "Claude") else "\n".join(f"> {r}" for r in text.splitlines())
     grupper = [("Meddelanden till Claude", lambda p: p["typ"] == "meddelande" and p["fran"] != "Claude" and not p["svar"] and not _klar(p)),
                ("Klara meddelanden", lambda p: p["typ"] == "meddelande" and p["fran"] != "Claude" and not p["svar"] and _klar(p)),
                ("Tillbakadraget", lambda p: p["typ"] == "meddelande" and p["fran"] != "Claude" and p["svar"]),
@@ -350,18 +353,18 @@ def _logg(poster):
             continue
         ut += [f"## {rubrik} ({len(med)})", ""]
         for p in reversed(med):
-            ut += [f"### {p['id']} {p['rubrik']}", "",
+            ut += [f"### {p['id']} {en(p['rubrik'])}", "",
                    f"{p['fran']}, {p['tid']}" + (f". Hanterat: {p['hanterat']}" if p.get("hanterat") else ""), "",
-                   p["text"], ""]
+                   citat(p, p["text"]), ""]
             if p.get("objekt"):
-                ut += [f"Gäller: {p['objekt']['namn']}, id `{p['objekt']['id']}`", ""]
+                ut += [f"Gäller: {en(p['objekt']['namn'])}, id `{en(p['objekt']['id'])}`", ""]
             if p.get("varfor"):
                 ut += [f"Varför: {p['varfor']}", ""]
             if p.get("bild"):
                 ut += [f"![Bild från motorn](bilder/{p['bild']})", ""]
             if p.get("lage"):
                 ut += [f"Läge i världen: `{json.dumps(p['lage'], ensure_ascii=False)}`", ""]
-            ut += [f"- {s['tid']}: **{SVAR[s['val']]}** {s['kommentar']}".rstrip() for s in p["svar"]]
+            ut += [f"- {s['tid']}: **{SVAR[s['val']]}** {en(s['kommentar'])}".rstrip() for s in p["svar"]]
             if p.get("lage_nu"):
                 ut += [f"- Claude: **{LAGEN[p['lage_nu']]}** {p.get('claude', '')}".rstrip()]
             ut += [f"- {d['fran']}: {d['text']}" for d in p.get("samtal", [])]

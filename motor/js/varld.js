@@ -198,8 +198,9 @@ export class Varld {
     g.userData.id = id;
     g.position.fromArray(o.pos); g.rotation.y = THREE.MathUtils.degToRad(o.rot || 0);
     this.skars = this.hal.length && SKARS.has(o.typ) ? { o, id } : null;
-    (BYGG[o.typ] || BYGG.block).call(this, g, o, id); this.skars = null;
-    if (o.skylt) this.skylt(g, o);
+    try { (BYGG[o.typ] || BYGG.block).call(this, g, o, id); if (o.skylt) this.skylt(g, o); }
+    catch (e) { console.warn(`${id} gick inte att bygga`, e); this.sagTill(`${o.namn} gick inte att bygga`); }   // ett trasigt objekt ska inte stoppa resten
+    this.skars = null;
     this.rot.add(g); this.grupper.set(id, g);
     this.stallVrede(id, this.volym[id] ?? o.volym ?? 7);
     g.updateMatrixWorld(true);
