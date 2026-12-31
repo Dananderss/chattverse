@@ -41,7 +41,7 @@ def lista():
     for p in uppslag.alla():
         grupper.setdefault(p["typ"], []).append(p)
     kropp = '<form onsubmit="location=\'/bild/\'+this.nr.value.trim();return false"><label>Bild nummer <input name="nr" inputmode="numeric" required></label> <button>Öppna</button></form>'
-    kropp += '<p><a href="/todo/">Todo-listan</a>\n<a href="/lyssna/">Provrösterna</a>\n<a href="/oversikt/">Alla bilder</a>\n<a href="/karta.html">Kartan</a></p>'
+    kropp += '<p><a href="/todo/">Todo-listan</a>\n<a href="/croppa/">Croppa bilder</a>\n<a href="/lyssna/">Provrösterna</a>\n<a href="/oversikt/">Alla bilder</a>\n<a href="/karta.html">Kartan</a></p>'
     for typ, alla in sorted(grupper.items()):
         kropp += f"<h2>{escape(typ)}</h2><p>" + "\n".join(f'<a href="/uppslag/{escape(p["id"])}">{escape(p["namn"])}</a>' for p in sorted(alla, key=lambda p: p["namn"].lower())) + "</p>"
     return _sida("Länkar", kropp)

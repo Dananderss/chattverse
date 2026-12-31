@@ -123,6 +123,9 @@ motorn eller kartans server är igång (`js/karaktarer.js`, `lankar.py`). Gäste
 `todo-svar.json` bredvid. Knapparna som öppnar filer på datorn styrs av den fasta listan i `todo.py`. `/?ga=<modell eller namn>`
 ställer spelaren framför en figur eller ett hus.
 
+`/croppa/` beskär bilder till bildspelen. Kopiorna, albumen och vad som är färdigt ligger i `privat/beskuret`, och originalen rörs
+aldrig. `/api/bildspel` ger de färdiga bilderna i varje album.
+
 ## Storprintern och papper att läsa
 
 Ett objekt med fältet `apparat: "storprinter"` skriver ut slumpade bilder (E), och utskriften kan sättas upp som poster (T).

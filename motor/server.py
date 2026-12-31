@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import beskar
 import bilder
 import comfy
 import gast
@@ -271,6 +272,12 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka_fil(PRIVAT / "chatt" / fil) if fil else self.skicka(404, {"fel": "Bilden finns inte"})
             elif vag == "/todo/":
                 self.skicka_fil(HAR / "todo.html")
+            elif vag == "/croppa/":
+                self.skicka_fil(HAR / "croppa.html")
+            elif vag == "/api/croppa":
+                self.skicka(200, beskar.album())
+            elif vag == "/api/bildspel":
+                self.skicka(200, beskar.bildspel())
             elif vag == "/api/todo":
                 self.skicka(200, todo.las())
             elif vag == "/lankar":
@@ -299,9 +306,9 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, {"status": comfy.status, "poster": comfy.lista()[:60]})
             elif m := re.fullmatch(r"/api/skapat/(S\d{3,6})\.png", vag):
                 self.skicka_fil(comfy.MAPP / f"{m[1]}.png")
-            elif vag.startswith(("/media/chatt/", "/media/bilder/", "/chatt/")):
+            elif vag.startswith(("/media/chatt/", "/media/bilder/", "/media/beskuret/", "/chatt/")):
                 mapp, namn = vag.removeprefix("/media").split("/", 2)[1:]
-                fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER}[mapp] / Path(namn).name
+                fil = {"chatt": PRIVAT / "chatt", "bilder": medhjalpare.BILDER, "beskuret": beskar.mapp() / "bilder"}[mapp] / Path(namn).name
                 # Bara bild, ljud och video. Delade html-filer ska aldrig köras på motorns adress.
                 if MIME.get(fil.suffix.lower(), "").split("/")[0] not in ("image", "audio", "video"):
                     return self.skicka(403, {"fel": "Filtypen visas inte"})
@@ -362,6 +369,8 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.fraga(data, self.vem))
             elif self.path == "/api/sok":
                 self.skicka(200, medhjalpare.arkiv(str(data.get("text", "")), data.get("typ"), int(data.get("fran", 0))))
+            elif self.path == "/api/croppa":
+                self.skicka(200, beskar.andra(data))
             elif self.path in ("/api/todo", "/api/oppna"):
                 # Startar program på datorn, så här räcker det inte att avsändaren saknas: anropet måste komma från motorns egen sida.
                 if self.gast or not self.headers.get("Origin") or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
