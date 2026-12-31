@@ -746,10 +746,10 @@ def rensa():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def fota(o, fil, bredd):
+def fota(objekt, fil, bredd):
     s = bpy.context.scene
-    lo = [min((o.matrix_world @ Vector(c))[i] for c in o.bound_box) for i in range(3)]
-    hi = [max((o.matrix_world @ Vector(c))[i] for c in o.bound_box) for i in range(3)]
+    lada_ = [v.co for o in objekt for v in o.data.vertices]
+    lo, hi = [min(c[i] for c in lada_) for i in range(3)], [max(c[i] for c in lada_) for i in range(3)]
     mitt, r = (Vector(lo) + Vector(hi)) / 2, (Vector(hi) - Vector(lo)).length / 2
     me = bpy.data.meshes.new("golv")
     g = r * 40
@@ -782,32 +782,49 @@ def bygg(namn, bilder, blend):
     funk, titel, kategori, hinder = ALLA[namn]
     rensa()
     hinder = funk() or hinder   # ett hus räknar ut sina egna väggar
-    bpy.ops.object.select_all(action="DESELECT")
+    ihop, leder = [], {}                      # delar med "led" blir egna objekt i filen, så att de kan röra sig
+    grupper = {}
     for o in delar:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = delar[0]
-    bpy.ops.object.convert(target="MESH")
-    bpy.ops.object.join()
-    o = bpy.context.object
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    o.name = o.data.name = namn
-    p = [v.co for v in o.data.vertices]
+        grupper.setdefault(o.get("led", ""), []).append(o)
+    for led, grupp in grupper.items():
+        bpy.ops.object.select_all(action="DESELECT")
+        if led:
+            leder[led] = list(grupp[0]["punkt"])
+        for o in grupp:
+            o.select_set(True)
+        # Det aktiva objektet bestämmer om uv-kartan följer med.
+        bpy.context.view_layer.objects.active = next((o for o in grupp if o.type == "MESH" and o.data.uv_layers), grupp[0])
+        bpy.ops.object.convert(target="MESH")
+        bpy.ops.object.join()
+        o = bpy.context.object
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        o.name = o.data.name = led or namn
+        kant = {n for q in o.data.polygons if len(q.vertices) > 4 for n in q.edge_keys}   # ett rörs ändlock ska inte skugga röret
+        for e in o.data.edges:
+            if e.key in kant:
+                e.use_edge_sharp = True
+        ihop.append(o)
+    p = [v.co for o in ihop for v in o.data.vertices]
     lo, hi = [min(v[i] for v in p) for i in range(3)], [max(v[i] for v in p) for i in range(3)]
     flytt = Vector((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))   # mitt på golvet
-    o.data.transform(Matrix.Translation(flytt))
+    for o in ihop:
+        o.data.transform(Matrix.Translation(flytt))
     storlek = [round(hi[0] - lo[0], 3), round(hi[2] - lo[2], 3), round(hi[1] - lo[1], 3)]
     bpy.ops.export_scene.gltf(filepath=str(UT / f"{namn}.glb"), export_format="GLB", export_yup=True, export_apply=True)
     if hinder:
         hinder = [[b, h, d, round(x + flytt.x, 3), y, round(z - flytt.y, 3)] for b, h, d, x, y, z in hinder]
-    f = next((m for m in o.data.materials if m.name == "Farg"), None)
+    material = {m.name: m for o in ihop for m in o.data.materials}
+    f = material.get("Farg")
     rgb = f.diffuse_color[:3] if f else (0.7, 0.7, 0.7)
     srgb = [round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)) for c in rgb]
     info = {"namn": titel, "kategori": kategori, "storlek": storlek, "farg": "#%02x%02x%02x" % tuple(srgb),
-            "bilder": sorted((m.name for m in o.data.materials if m.name.startswith("Bild")), key=lambda n: int(n[5:] or 0)), "hinder": hinder}
+            "bilder": sorted((n for n in material if n.startswith("Bild")), key=lambda n: int(n[5:] or 0)), "hinder": hinder}
+    if leder:                                 # punkten som delen vrids kring, i motorns riktningar
+        info["leder"] = {k: [round(x + flytt.x, 3), round(z + flytt.z, 3), round(-y - flytt.y, 3)] for k, (x, y, z) in leder.items()}
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=str(Path(blend) / f"{namn}.blend"), copy=True)
-    fota(o, Path(bilder or UT / "bilder") / f"{namn}.png", 560 if bilder else 240)
-    print("BYGGT", namn, storlek, sum(len(p.vertices) - 2 for p in o.data.polygons), "trianglar", flush=True)
+    fota(ihop, Path(bilder or UT / "bilder") / f"{namn}.png", 560 if bilder else 240)
+    print("BYGGT", namn, storlek, sum(len(p.vertices) - 2 for o in ihop for p in o.data.polygons), "trianglar", flush=True)
     return info
 
 

@@ -3,6 +3,8 @@
 //   modeller.bygg(g, o, id)   där o har typ 'modell' och modell, till exempel 'skrivbord'
 // Materialet "Farg" följer objektets färg, textur och reglage. "Bild", "Bild 1" och så vidare kan få en
 // egen textur genom o.bilder = { 'Bild 1': 'texturnamn' }.
+// En modell med "leder" i katalogen har delar som kan röra sig, till exempel huvud och arm-v. De ligger i
+// g.userData.leder = { huvud: grupp }, och varje grupp vrids kring sin led: leder.huvud.rotation.x = 0.2.
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 
@@ -41,14 +43,16 @@ export class Modeller {
     if (!this.filer.has(modell)) {
       const fil = new GLTFLoader().loadAsync(`${this.katalog[modell]?.mapp ?? this.mapp}/${encodeURIComponent(modell)}.glb`).then(({ scene }) => {
         scene.updateMatrixWorld(true);
-        const delar = [];
+        const delar = [], leder = this.katalog[modell]?.leder ?? {};
         scene.traverse(m => {
           if (!m.isMesh) return;
           const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
           if (m.material.map) { /* har en egen bild i filen, till exempel en pixelfigur */ }
           else if (!m.material.name.startsWith('Bild')) laggUt(geo);
           else { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }   // glb räknar uppifrån, motorns texturer nerifrån
-          delar.push({ geo, mat: m.material });
+          let led = m; while (led && !leder[led.name]) led = led.parent;
+          if (led) geo.translate(...leder[led.name].map(v => -v));
+          delar.push({ geo, mat: m.material, led: led?.name });
         });
         this.klara.set(modell, delar); return delar;
       });
@@ -77,11 +81,13 @@ export class Modeller {
     for (const [bredd, hojd, djup, x, y, z] of k.hinder ?? [[...k.storlek, 0, 0, 0]])
       this.varld.hindra(g, id, [bredd * a, hojd * b, djup * c], [x * a, y * b, z * c]);
     const satt = delar => {
-      const grupp = new THREE.Group(); grupp.scale.set(a, b, c);
+      const grupp = new THREE.Group(), leder = {}; grupp.scale.set(a, b, c);
+      for (const [namn, punkt] of Object.entries(k.leder ?? {})) { const l = leder[namn] = new THREE.Group(); l.position.set(...punkt); grupp.add(l); }
       for (const d of delar) {
         const m = new THREE.Mesh(d.geo, this.materialFor(o, d.mat));
-        m.castShadow = !m.material.transparent; m.receiveShadow = true; grupp.add(m);
+        m.castShadow = !m.material.transparent; m.receiveShadow = true; (leder[d.led] ?? grupp).add(m);
       }
+      if (k.leder) g.userData.leder = leder;
       g.add(grupp); g.updateMatrixWorld(true);
     };
     if (this.klara.has(o.modell)) return satt(this.klara.get(o.modell));
