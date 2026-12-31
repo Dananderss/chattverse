@@ -10,14 +10,14 @@ export class Andra {
   constructor({ scen, varld, spelare, jag, vidBygg }) {
     Object.assign(this, { scen, varld, spelare, jag, vidBygg, alla: new Map() }); this.hamta();
   }
-  // Skickar var jag är och får veta var de andra är. Vilar när gästlänken är avstängd.
+  // Skickar var jag är och får veta var de andra är. Dans dator skickar även var figurerna är, så länge den räknar på dem. Vilar när gästlänken är avstängd.
   async hamta() {
     let paus = 2000;
     if (this.igang && (this.jag.gast || this.varld.rev.gast)) {
       const s = this.spelare, r = x => Math.round(x * 1000) / 1000;
       try {
-        const d = await hamta('/api/narvaro', { pos: s.pos.toArray().map(r), vrid: r(s.vrid), lut: r(s.lut), flyger: s.flyger });
-        this.ta(d.andra); if (this.jag.gast) this.vidBygg(d.bygg); paus = Object.keys(d.andra).length ? 100 : 1000;
+        const d = await hamta('/api/narvaro', { pos: s.pos.toArray().map(r), vrid: r(s.vrid), lut: r(s.lut), flyger: s.flyger, ...(!this.jag.gast && this.alla.size && !document.hidden && this.varld.liv ? { levande: this.varld.liv.lagen() } : {}) });
+        this.ta(d.andra); if (d.levande) this.varld.liv?.taLagen(d.levande); if (this.jag.gast) this.vidBygg(d.bygg); paus = Object.keys(d.andra).length ? 100 : 1000;
       } catch { this.ta({}); }
     } else if (this.alla.size) this.ta({});
     setTimeout(() => this.hamta(), paus);

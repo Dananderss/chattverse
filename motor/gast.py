@@ -19,7 +19,7 @@ import time
 from http.cookies import CookieError, SimpleCookie
 
 FAR_LASA = re.compile(r"/|/(?:index\.html|stil\.css)|/(?:js|lib|texturer|objekt)/.+|/media/(?!bilder/).+|/privatobjekt/.+"
-                      r"|/api/(?:varld|rev|exempel|jag|medhjalpare|avsnitt/\d+)")
+                      r"|/ljud/.+|/api/(?:varld|rev|ljud|exempel|jag|medhjalpare|avsnitt/\d+)")
 FAR_SKICKA = {"/api/fraga", "/api/sok", "/api/figur", "/api/narvaro", "/api/minne", "/api/glom",
               "/api/till-claude", "/api/svar", "/api/byggsvar"}
 FAR_BYGGA = re.compile(r"/api/andra|/api/versioner/.+")
@@ -30,6 +30,7 @@ server = None
 bygg = False
 adress = ""
 narvarande = {}   # namn: (tid, läge)
+figurerna = (0, {})   # när Dans dator senast sa var figurerna är, och {id: [x, y, z, vridning, är på väg]}
 
 
 def hemadress():
@@ -198,14 +199,27 @@ def far(metod, vag):
     return bool(FAR_LASA.fullmatch(vag)) if metod == "GET" else vag in FAR_SKICKA
 
 
-def narvaro(namn, lage, figurer):
-    """Tar emot var spelaren är och ger tillbaka de andra."""
+def _figurlagen(d):
+    if not isinstance(d, dict) or len(d) > 500:
+        raise ValueError("Ogiltiga figurer")
+    ut = {str(k): [float(x) for x in v[:5]] for k, v in d.items()}
+    if not all(len(v) == 5 and all(math.isfinite(x) and abs(x) < 1e5 for x in v) for v in ut.values()):
+        raise ValueError("Ogiltiga figurer")
+    return ut
+
+
+def narvaro(namn, lage, figurer, gasten=True):
+    """Tar emot var spelaren är och ger tillbaka de andra. Dans dator bestämmer var figurerna går."""
+    global figurerna
     tal = [float(x) for x in (*lage["pos"][:3], lage["vrid"], lage["lut"])]
     if len(tal) != 5 or not all(math.isfinite(x) and abs(x) < 1e5 for x in tal):
         raise ValueError("Ogiltig plats")
     nu = time.monotonic()
     narvarande[namn] = (nu, {"pos": tal[:3], "vrid": tal[3], "lut": tal[4], "flyger": bool(lage.get("flyger"))})
-    return {"andra": {n: {**l, "figur": figurer.get(n, {})} for n, (t, l) in list(narvarande.items())
+    if not gasten and "levande" in lage:
+        figurerna = (nu, _figurlagen(lage["levande"]))
+    return {**({"levande": figurerna[1]} if gasten and nu - figurerna[0] < 3 else {}),
+            "andra": {n: {**l, "figur": figurer.get(n, {})} for n, (t, l) in list(narvarande.items())
                       if n != namn and nu - t < 6}, "bygg": bygg}
 
 

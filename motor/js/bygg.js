@@ -138,6 +138,7 @@ export class Bygg {
     const t = this.under(e), o = t && this.varld.objekt[t.id], id = t?.id, plats = t && t.punkt.toArray().map(x => avrunda(x)), forraId = this.id, forra = forraId && this.varld.objekt[forraId];
     const har = [forra && !forra.last && forraId !== id && plats && [`Flytta hit ${forra.namn}`, '', () => { this.andra({ pos: plats }, forraId); this.markera(forraId); }],
       this.urklipp && plats && [`Klistra in ${this.urklipp.o.namn}`, 'Ctrl+V', () => this.klistra(e)],
+      plats && ['Placera poster …', '', () => this.poster?.visa(), !!this.varld.gast],
       plats && ['Hämta hit Mäklaren', '', () => { this.maklare.oppna(true); this.maklare.placera(e); }],
       ...(plats ? [{ knappar: Object.entries(TYPER).filter(([, t]) => !t.katalog).map(([typ, t]) => [`+ ${t.namn}`, '', () => this.ny(typ, plats)]) }] : [])];
     const allmant = [['Ångra', 'Ctrl+Z', () => this.angra(-1), !this.varld.historik.length], ['Gör om', 'Ctrl+Shift+Z', () => this.angra(1), !this.varld.framtid.length]];
@@ -232,7 +233,7 @@ export class Bygg {
   // Objekten från Blender, med bild och i samma kategorier som listan.
   katalogen() {
     const m = this.varld.modeller, grupper = Object.groupBy(Object.entries(m.katalog), ([, k]) => k.kategori);
-    $('modeller').replaceChildren(...Object.keys(grupper).sort((a, b) => a.localeCompare(b, 'sv')).map(k => el('details', {}, el('summary', {}, k, el('small', { textContent: grupper[k].length })),
+    $('modeller').replaceChildren(...Object.keys(grupper).sort((a, b) => a.localeCompare(b, 'sv')).map(k => el('details', { className: k === 'Figurer' ? 'figurkategori' : '' }, el('summary', {}, k, el('small', { textContent: grupper[k].length })),
       el('div', { className: 'katalog' }, ...grupper[k].map(([modell, x]) => el('button', { type: 'button', title: `Lägg till ${x.namn}`, onclick: () => this.ny('modell', null, m.mall(modell)) },
         el('img', { src: `${x.mapp ?? m.mapp}/bilder/${encodeURIComponent(modell)}.png`, loading: 'lazy', alt: '' }), x.namn))))));
   }
@@ -290,10 +291,11 @@ export class Bygg {
   taBort() { const id = this.id; if (id && !this.varld.objekt[id].last) { this.markera(null); this.varld.andra([{ id, efter: null }]); this.varld.sagTill('Borttaget. Ctrl+Z ångrar.'); } }
 
   // ------------------------------------------------------------ redigeraren för det markerade
-  falt(o) {
-    const f = $('valt'); f.hidden = !o; if (!o) return;
+  // Med bara ritas de avsnitten i f i stället, till exempel i fönstret för karaktärer.
+  falt(o, id = this.id, f = $('valt'), bara = null) {
+    f.hidden = !o; if (!o) return;
     f.onsubmit = e => { e.preventDefault(); document.activeElement.blur(); };
-    const id = this.id, nu = () => this.varld.objekt[id];
+    const nu = () => this.varld.objekt[id];
     // En punkt i nyckeln går in i ett underobjekt, till exempel fonster.alpha.
     const las = k => k.split('.').reduce((a, d) => a?.[d], o);
     const med = (k, v) => {
@@ -309,7 +311,7 @@ export class Bygg {
       return el('label', { className: e.className === 'tre' ? 'hog' : '' }, text, tillbaka ? el('span', { className: 'medtillbaka' }, e, tillbaka) : e);
     };
     const farg = (k, std) => {
-      const v = las(k), e = el('input', { type: 'color', value: v || std, onchange: h => satt(k, h.target.value) }), forr = this.somDetVar?.farg;
+      const v = las(k), e = el('input', { type: 'color', value: v || std, onchange: h => satt(k, h.target.value) }), forr = id === this.id && this.somDetVar?.farg;
       if (k === 'farg') { if (forr && forr !== v) e.tillbaka = () => satt(k, forr); } else if (v && v !== std) e.tillbaka = () => satt(k, null);
       return e;
     };
@@ -330,7 +332,7 @@ export class Bygg {
       vidDrag: x => { this.varld.pausad = true; this.varld.prova(id, med(k, x)); this.fast(); }, vidSlut: slut, vidKlar: x => { slut(); satt(k, x === std ? null : x); } }), las(k) !== undefined && las(k) !== std ? { tillbaka: () => satt(k, null) } : {}));
     // Avsnitten minns om de är öppna, även när man markerar något annat.
     const avsnitt = (namn, oppet, ...barn) => {
-      this.avsnitt[namn] ??= oppet; const d = el('details', { open: this.avsnitt[namn] }, el('summary', { textContent: namn }), el('div', {}, ...barn)); d.ontoggle = () => { this.avsnitt[namn] = d.open; }; return d;
+      this.avsnitt[namn] ??= oppet; const d = el('details', { open: this.avsnitt[namn] }, el('summary', { textContent: namn }), el('div', {}, ...barn)); d.ontoggle = () => { this.avsnitt[namn] = d.open; }; d.dataset.namn = namn; return d;
     };
     const forval = (k, std) => {
       const s = el('select', { onchange: e => { const v = FORVAL[e.target.value]; if (!v) return; const u = k ? { ...nu()[k] } : {}; for (const n of Object.keys(STANDARD)) if (k) { delete u[n]; if (n in v) u[n] = v[n]; } else u[n] = v[n] ?? null; this.andra(k ? { [k]: u } : u, id); } },
@@ -347,6 +349,7 @@ export class Bygg {
           el('button', { type: 'button', textContent: 'Ytan över', title: 'Ställ på ytan över, Home', disabled: !!o.last, onclick: () => this.pafot(1) }))),
       this.aterstallning(avsnitt, id)];
 
+    if (levande(o, id) && !bara && !this.varld.gast) barn.splice(1, 0, el('button', { type: 'button', textContent: 'Öppna karaktären', title: 'Lore, kommentarer och ljud', onclick: () => this.karaktarer?.visaObjekt(id) }));
     if (o.typ === 'figur') barn.push(avsnitt('Figur', true, rad('Tröja', farg('farg', '#4b6a9b')), rad('Mönster', val('textur', texturer, 'Inget')), rad('Byxor', farg('byxfarg', BYXOR)), rad('Hud', farg('hud', HUD)),
       rad('Frisyr', val('frisyr', FRISYRER)), rad('Hårfärg', farg('harfarg', HAR)),
       ...Object.entries(TILLBEHOR).map(([k, [namn, std]]) => { const pa = !!o.tillbehor?.[k]; return el('div', { className: 'tillbehor' }, el('label', { className: 'kryss' }, el('input', { type: 'checkbox', checked: pa, onchange: e => satt(`tillbehor.${k}`, e.target.checked ? std : null) }), namn), ...(pa ? [farg(`tillbehor.${k}`, std)] : [])); })));
@@ -377,6 +380,9 @@ export class Bygg {
     if (o.typ === 'scen') barn.push(rad('Dialog', val('dialog', Object.keys(this.varld.dialoger), 'Ingen')), rad('Färg', farg('farg', '#ffd23f')),
       el('button', { type: 'button', textContent: 'Redigera dialogen', onclick: () => this.manus.visa(o.dialog) }));
     else if (o.typ === 'skarm') barn.push(rad('Ramens färg', farg('farg', '#3a3a3a')));
+    else if (o.typ === 'poster') barn.push(el('img', { className: 'posterbild', src: `/api/bilder/mini/${encodeURIComponent(o.bild)}`, alt: '', onerror: e => e.target.remove() }),
+      rad('Bredd', tal({ varde: o.storlek[0], titel: 'Bredd', min: 0.1, max: 12, jamnt: 0.1, vidDrag: x => dra({ storlek: [x, x * o.storlek[1] / o.storlek[0], o.storlek[2]] }), vidSlut: slut, vidKlar: x => klar({ storlek: [x, avrunda(x * o.storlek[1] / o.storlek[0], 1000), o.storlek[2]] }) })),
+      ...(this.varld.gast ? [] : [el('button', { type: 'button', textContent: 'Byt bild', onclick: () => this.poster.visa(id) })]));
     else barn.push(avsnitt(o.typ === 'figur' ? 'Tygets material' : 'Material', o.typ !== 'figur', ...(o.typ === 'figur' ? [] : [rad('Färg', farg('farg', '#b8b8b8')), rad('Textur', val('textur', texturer, 'Ingen'))]), rad('Förval', forval()),
       reglage('Roughness', 'roughness', o.typ === 'modell' ? this.varld.modeller.grov(o.modell) : 1), reglage('Metallic', 'metallic', 0), reglage('Opacitet', 'alpha', 1), reglage('Emission', 'emission', 0, 5)));
     if (o.typ === 'rum') barn.push(avsnitt('Rummet', true, el('p', { className: 'svag', textContent: 'En öppen sida blir en öppning där den möter ett annat rum, en nedgång eller ett hus.' }), ...Object.entries(SIDOR).map(([k, n]) => kryss(`sidor.${k}`, `${n} öppen`)),
@@ -402,7 +408,7 @@ export class Bygg {
     } })));
     barn.push(el('div', { className: 'rad' }, el('button', { type: 'button', textContent: 'Dubblera', title: 'Ctrl+D', onclick: () => this.kopiera() }),
       el('button', { type: 'button', textContent: 'Ta bort', title: 'Delete', disabled: !!o.last, onclick: () => this.taBort() })));
-    f.replaceChildren(...barn);
+    f.replaceChildren(...(bara ? barn.filter(b => bara.includes(b.dataset.namn)) : barn));
   }
   // Hela objektet: till hur det var när man markerade det, eller till en version från en tidigare start av motorn.
   aterstallning(avsnitt, id) {

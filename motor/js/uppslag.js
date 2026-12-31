@@ -49,8 +49,17 @@ export class Uppslag {
     const p = this.alla.find(x => x.id === id); if (!p) return false;
     try {
       const r = await hamta('/api/uppslag', { post: { ...p, ...nytt }, rev: p.rev }), ny = r.konflikt ?? r; this.alla[this.alla.indexOf(p)] = ny;
-      this.sag(r.konflikt ? 'Uppslaget hade ändrats på annat håll. Den versionen visas nu, så gör om din ändring.' : 'Sparat'); this.lista(); if (this.id === id) this.rita(); return !r.konflikt;
+      this.sag(r.konflikt ? 'Uppslaget hade ändrats på annat håll. Den versionen visas nu, så gör om din ändring.' : 'Sparat'); this.lista(); if (this.id === id) this.rita(); this.vidAndrat?.(); return !r.konflikt;
     } catch (e) { this.sag(`Inte sparat: ${e.message}`); return false; }
+  }
+  // Som andra, men räknar om ändringen och försöker igen när någon annan hann före, så att bådas ändringar finns kvar.
+  async andraMed(id, gor) {
+    for (let i = 0; i < 4; i++) {
+      const p = this.alla.find(x => x.id === id); if (!p) return false;
+      try { const r = await hamta('/api/uppslag', { post: { id, ...gor(p) }, rev: p.rev }); this.alla[this.alla.indexOf(p)] = r.konflikt ?? r; if (r.konflikt) continue; this.sag('Sparat'); this.lista(); if (this.id === id) this.rita(); this.vidAndrat?.(); return true; }
+      catch (e) { this.sag(`Inte sparat: ${e.message}`); return false; }
+    }
+    this.sag('Uppslaget ändras av någon annan just nu. Försök igen.'); return false;
   }
   async taBort() {
     const p = this.p; try { const r = await hamta('/api/uppslag', { bort: p.id, rev: p.rev }); if (r.konflikt) { await this.hamta(); return this.sag('Uppslaget hade ändrats, så det finns kvar.'); } this.alla = this.alla.filter(x => x !== p); this.valj(this.alla[0]?.id); this.sag(`${p.namn} ligger nu i mappen aldre`); } catch (e) { this.sag(e.message); }
@@ -82,14 +91,14 @@ export class Uppslag {
   }
   laggKalla(id, k) { const p = this.alla.find(x => x.id === id); return p.kallor.some(x => x.tid === k.tid && x.text === k.text) ? true : this.andra({ kallor: [...p.kallor, k].sort((a, b) => a.tid.localeCompare(b.tid)) }, id); }
   anteckning(p, a, i) {
-    const byt = ny => this.andra({ anteckningar: p.anteckningar.with(i, { ...a, ...ny }) }), svar = el('input', { placeholder: a.fraga ? 'Svara' : 'Kommentera', ariaLabel: 'Svar', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); const t = svar.value.trim(); if (t) byt({ svar: [...a.svar, { vem: this.vem, tid: idag(), text: t }], klar: a.fraga ? a.klar || a.vem !== this.vem : false }); } } });
+    const byt = ny => this.andra({ anteckningar: p.anteckningar.with(i, { ...a, ...ny }) }, p.id), svar = el('input', { placeholder: a.fraga ? 'Svara' : 'Kommentera', ariaLabel: 'Svar', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); const t = svar.value.trim(); if (t) byt({ svar: [...a.svar, { vem: this.vem, tid: idag(), text: t }], klar: a.fraga ? a.klar || a.vem !== this.vem : false }); } } });
     return el('article', { className: `kort${a.fraga && !a.klar ? ' oppen' : ''}` }, el('small', { textContent: `${a.vem} ${a.tid}${a.fraga ? a.klar ? ', besvarad fråga' : ', öppen fråga' : ''}` }), el('p', { textContent: a.text }),
       ...a.svar.map(s => el('p', { className: 'svaret' }, el('small', { textContent: `${s.vem} ${s.tid} ` }), s.text)), el('div', { className: 'rad' }, svar,
-        ...(a.fraga ? [el('button', { textContent: a.klar ? 'Öppna igen' : 'Klar', onclick: () => byt({ klar: !a.klar }) })] : []), el('button', { textContent: 'Ta bort', onclick: () => this.andra({ anteckningar: p.anteckningar.toSpliced(i, 1) }) })));
+        ...(a.fraga ? [el('button', { textContent: a.klar ? 'Öppna igen' : 'Klar', onclick: () => byt({ klar: !a.klar }) })] : []), el('button', { textContent: 'Ta bort', onclick: () => this.andra({ anteckningar: p.anteckningar.toSpliced(i, 1) }, p.id) })));
   }
-  nyAnteckning(p) {
-    const t = el('textarea', { rows: 2, placeholder: 'Skriv en fråga eller en anteckning. Claude läser den nästa gång ni arbetar med världen.', ariaLabel: 'Ny fråga eller anteckning' });
-    const lagg = fraga => { const text = t.value.trim(); if (!text) return t.focus(); this.andra({ anteckningar: [...p.anteckningar, { vem: this.vem, tid: idag(), text, fraga, klar: false, svar: [] }] }); };
+  nyAnteckning(p, tips = 'Skriv en fråga eller en anteckning. Claude läser den nästa gång ni arbetar med världen.') {
+    const t = el('textarea', { rows: 2, placeholder: tips, ariaLabel: 'Ny fråga eller anteckning' });
+    const lagg = fraga => { const text = t.value.trim(); if (!text) return t.focus(); this.andraMed(p.id, q => ({ anteckningar: [...q.anteckningar, { vem: this.vem, tid: idag(), text, fraga, klar: false, svar: [] }] })); };
     return el('div', { className: 'nyanteckning' }, t, el('div', { className: 'val' }, el('button', { textContent: 'Fråga Claude', onclick: () => lagg(true) }), el('button', { textContent: 'Spara anteckning', onclick: () => lagg(false) })));
   }
 }

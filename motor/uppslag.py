@@ -9,6 +9,7 @@ Varje uppslag är en egen textfil i ../privat/encyklopedi och hamnar aldrig i Gi
   plats: Var uppslaget hör hemma, en eller flera
   tema: Lore, Reklam
   objekt: id-i-världen
+  modell: modellen-i-katalogen
   status: Utkast
 
   Fritext om uppslaget.
@@ -34,7 +35,7 @@ from pathlib import Path
 MAPP = Path(__file__).resolve().parent.parent / "privat" / "encyklopedi"
 TYPER = ["Karaktär", "Plats", "Föremål", "Händelse", "Uttryck"]
 STATUS = ["Utkast", "Klart"]
-FALT = ("typ", "alias", "kopplat", "plats", "tema", "objekt", "status")
+FALT = ("typ", "alias", "kopplat", "plats", "tema", "objekt", "modell", "status")
 LISTOR = ("alias", "kopplat", "plats", "tema")
 LAS = threading.Lock()
 
@@ -56,7 +57,7 @@ def _lista(text):
 
 
 def tolka(id_, text):
-    p = {"id": id_, "namn": id_, "typ": TYPER[0], **{k: [] for k in LISTOR}, "objekt": "", "status": STATUS[0],
+    p = {"id": id_, "namn": id_, "typ": TYPER[0], **{k: [] for k in LISTOR}, "objekt": "", "modell": "", "status": STATUS[0],
          "text": "", "kallor": [], "anteckningar": []}
     del_, fri, huvud = "text", [], True
     for rad in text.replace("\r\n", "\n").split("\n"):
@@ -132,7 +133,7 @@ def _stada(p):
         raise ValueError("Beskrivningen är för lång, högst 20 000 tecken får plats")
     return {"namn": namn, "typ": p["typ"] if p["typ"] in TYPER else TYPER[0],
             "status": p["status"] if p["status"] in STATUS else STATUS[0],
-            **{k: [ord_ for x in p[k] if (ord_ := _hel(x, 60).replace(",", " "))] for k in LISTOR}, "objekt": _hel(p["objekt"], 60),
+            **{k: [ord_ for x in p[k] if (ord_ := _hel(x, 60).replace(",", " "))] for k in LISTOR}, "objekt": _hel(p["objekt"], 60), "modell": _hel(p["modell"], 60),
             # Rubriker och fältnamn i fritexten skulle annars läsas som något annat nästa gång.
             "text": re.sub(r"^(#+) ", r" \1 ", re.sub(rf"\A({'|'.join(FALT)}):", r"\1 :", str(p["text"]).strip(), flags=re.I), flags=re.M),
             "kallor": [{"tid": str(k.get("tid", ""))[:16], "text": _hel(k["text"])} for k in p["kallor"] if _rad(k["text"])],

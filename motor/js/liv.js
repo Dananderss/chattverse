@@ -1,6 +1,7 @@
 // Figurer som lever: går längs gator, strosar i ett område, sitter och funderar, och låter medan de gör det.
-// Beteendet ligger i objektets fält liv. Varje spelare ser sin egen version, och i byggläget står alla på sin plats.
-// Ljuden är påhittade här, som pratljuden, och blir svagare med avståndet.
+// Beteendet ligger i objektets fält liv, och i byggläget står alla på sin plats. Är någon mer inne bestämmer Dans dator var
+// figurerna går, så att alla ser dem på samma ställe, se gast.js.
+// Ljuden spelas från privat/ljud/<modell eller läte>/ om det finns filer där. Annars är de påhittade här, som pratljuden.
 import * as THREE from 'three';
 import { gatudel, mittlinje, paYtan } from './mark.js';
 import { kategori } from './kategori.js';
@@ -122,6 +123,17 @@ class Marken {
 
 // ---------------------------------------------------------------- ljuden
 class Rost {
+  constructor() { this.filer = {}; this.buffertar = new Map(); this.hamta(); }
+  async hamta() { try { this.filer = await (await fetch('/api/ljud')).json(); if (this.filer.fel) this.filer = {}; } catch { /* då används de påhittade ljuden */ } }
+  // Mappen med inspelade läten: figurens egen först, sedan den för sorten.
+  mapp(s) { const namn = x => x?.toLowerCase().replaceAll(' ', '-'); return [s.o?.modell, s.id, namn(s.liv?.ljud)].find(m => m && this.filer[m]?.length); }
+  // Spelar en av inspelningarna, aldrig samma två gånger i rad. Ger längden, 0 medan filen hämtas och null om den inte går att spela.
+  spela(s, mapp) {
+    const alla = this.filer[mapp], val = alla.filter(f => f !== s.senast || alla.length === 1), fil = s.nasta ?? val[Math.floor(Math.random() * val.length)], url = `/ljud/${encodeURIComponent(mapp)}/${encodeURIComponent(fil)}`; const { v } = this.nod(s);
+    if (!this.buffertar.has(url)) { this.buffertar.set(url, 0); fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(d => this.c.decodeAudioData(d)).then(b => this.buffertar.set(url, b)).catch(e => { console.warn(url, e); this.buffertar.set(url, null); }); }
+    const b = this.buffertar.get(url); s.nasta = b === 0 ? fil : null; if (!b) return b; s.senast = fil;
+    const k = this.c.createBufferSource(); k.buffer = b; k.connect(v); k.start(); return b.duration;
+  }
   nod(s) {   // figurens egen volym och riktning, som följer med när den går
     const c = this.c ??= new AudioContext(); if (c.state === 'suspended') c.resume().catch(() => {});
     if (!s.nod) { const v = c.createGain(), r = c.createStereoPanner(); v.gain.value = 0; v.connect(r).connect(c.destination); s.nod = { v, r }; } return s.nod;
@@ -178,6 +190,25 @@ export class Liv {
     }
   }
 
+  // Var alla är, för de andra spelarna. Den som sitter gör det på samma ställe hos alla.
+  lagen() {
+    const r = x => Math.round(x * 100) / 100, ut = {};
+    for (const s of this.alla.values()) if (s.liv.gor !== 'Sitter') { const p = s.g.position; ut[s.id] = [r(p.x), r(s.y ?? s.o.pos[1]), r(p.z), r(s.g.rotation.y), s.gang > 0.3 ? 1 : 0]; }
+    return ut;
+  }
+  taLagen(d) { this.fjarr = d; this.fjarrtid = performance.now(); }
+  // Hos gästen: glid till platsen som Dans dator har sagt. Benen går i samma takt som figuren faktiskt flyttar sig.
+  foljFjarr(s, m, dt, nara, dx, dz) {
+    const g = s.g, k = 1 - Math.exp(-dt * 8), a = Math.hypot(m[0] - g.position.x, m[2] - g.position.z), x = g.position.x, z = g.position.z;
+    if (a > 6) { g.position.x = m[0]; g.position.z = m[2]; s.y = m[1]; } else { g.position.x += (m[0] - x) * k; g.position.z += (m[2] - z) * k; s.y = (s.y ?? m[1]) + (m[1] - (s.y ?? m[1])) * k; }
+    g.rotation.y += runt(m[3] - g.rotation.y) * k; s.vag = null; s.spar = null;
+    this.ga(s, dt, m[4] ? s.liv.fart ?? 1 : 0); this.hindret(s, !m[4]);
+    const blick = nara < 3.5 && !s.liv.ointresserad ? THREE.MathUtils.clamp(runt(Math.atan2(dx, dz) - g.rotation.y), -0.7, 0.7) : 0; s.blick += (blick - s.blick) * Math.min(1, dt * 4); vridHuvud(g, s.blick, s.pratar ? null : 0);
+    if (s.liv.koppel) { const l = this.alla.get(s.liv.foljer); if (l && l !== s) this.koppel(s, l); }
+  }
+  // Spelas i örat, oavsett var figuren är.
+  provlyssna(id) { const s = this.alla.get(id) ?? { id, o: this.varld.objekt[id], liv: this.varld.objekt[id].liv ?? {}, ton: 118 }, p = this.prov = { id, o: s.o, liv: s.liv, ton: s.ton }; this.rost.nod(p); this.rost.stall(p, (s.liv.volym ?? 5) / 10 * 0.5, 0); const forsok = n => { if (this.prov === p && this.laten(p) === 0 && n) setTimeout(() => forsok(n - 1), 150); }; forsok(40); }
+
   uppdatera(dt, igang) {
     this.samla(); if (!this.alla.size) return;
     if (this.bygg.pa) { if (!this.hemma) { for (const s of this.alla.values()) { this.hem(s); this.rost.stall(s, 0, 0); } this.alla.clear(); this.nr = -1; this.samla(); this.hemma = true; } return; }
@@ -186,7 +217,9 @@ export class Liv {
     for (const s of this.alla.values()) {
       const p = this.spelare.pos, g = s.g, dx = p.x - g.position.x, dz = p.z - g.position.z, a = Math.hypot(dx, dz), nara = igang && Math.abs(p.y - g.position.y) < 2.5 ? a : Infinity;
       s.pratar = !!pratar?.has(s.id);
-      if (s.liv.gor === 'Sitter') this.sitt(s, dt, nara, dx, dz); else if (s.liv.gor === GOR[3]) this.folj(s, dt); else this.rorSig(s, dt, nara, dx, dz);
+      const fjarr = this.fjarr && performance.now() - this.fjarrtid < 2500 && this.fjarr[s.id];
+      if (fjarr && s.liv.gor !== 'Sitter') this.foljFjarr(s, fjarr, dt, nara, dx, dz);
+      else if (s.liv.gor === 'Sitter') this.sitt(s, dt, nara, dx, dz); else if (s.liv.gor === GOR[3]) this.folj(s, dt); else this.rorSig(s, dt, nara, dx, dz);
       this.lat(s, dt, igang, Math.hypot(a, p.y - g.position.y), dx, dz);
     }
   }
@@ -335,8 +368,13 @@ export class Liv {
     s.blick += (blick - s.blick) * Math.min(1, dt * 2.5); s.lut = (s.lut ?? 0) + (lut - (s.lut ?? 0)) * Math.min(1, dt * 3); vridHuvud(s.g, s.blick, s.pratar ? null : s.lut);
   }
 
+  // Ett läte. Ger hur länge det håller på, eller 0 om det inte är hämtat än.
+  laten(s) {
+    const { ljud } = s.liv, mapp = this.rost.mapp(s), l = mapp ? this.rost.spela(s, mapp) : null; if (l !== null) return l;
+    return ljud === LJUD[0] ? this.rost.hmm(s) : ljud === LJUD[1] ? this.rost.sang(s) : ljud === LJUD[2] ? this.rost.grymt(s) : null;
+  }
   lat(s, dt, igang, a, dx, dz) {
-    const { ljud, knarrar } = s.liv; if (!ljud && !knarrar) return;
+    const { ljud, knarrar } = s.liv; if (!ljud && !knarrar && !this.rost.mapp(s)) return;
     const hors = ljud === LJUD[1] ? 20 : 14, k = Math.max(0, 1 - a / hors), v = this.spelare.vrid, prat = this.dialog.nu && !this.dialog.paus;
     // Nära öronen är allt lika starkt. Marken och taken släpper inte igenom mycket.
     const volym = !igang || s.pratar || document.hidden ? 0 : k * k * (s.liv.volym ?? 5) / 10 * 0.5 * (prat ? 0.15 : 1) * (Math.abs(this.spelare.pos.y - s.g.position.y) > 2.7 ? 0.15 : 1);
@@ -344,7 +382,8 @@ export class Liv {
     if (volym <= 0) return;
     if (s.steg && knarrar) this.rost.knarr(s);
     if ((s.ljudtid -= dt) > 0) return;
-    if (ljud === 'Hmm') { s.later = this.rost.hmm(s); s.ljudtid = s.later + slump(5, 13); } else if (ljud === LJUD[1]) s.ljudtid = this.rost.sang(s) + slump(1.5, 5);
-    else if (ljud === 'Grymtar') s.ljudtid = this.rost.grymt(s) + slump(2.5, 7);
+    const l = this.laten(s); if (l === 0) { s.ljudtid = 0.2; return; } if (l === null) { s.ljudtid = 5; return; }
+    if (ljud !== LJUD[1] && ljud !== LJUD[2]) s.later = l;
+    s.ljudtid = l + (ljud === LJUD[1] ? slump(1.5, 5) : ljud === LJUD[2] ? slump(2.5, 7) : slump(5, 13));
   }
 }

@@ -67,7 +67,7 @@ class Varldsfiler:
 
     @staticmethod
     def _ar_privat(id_, o, p):
-        if o.get("privat") or id_ in p["id"] or id_ in p["objekt"]:
+        if o.get("privat") or o.get("typ") == "poster" or id_ in p["id"] or id_ in p["objekt"]:
             return True
         ord_ = [re.escape(x.lower()) for x in p["ord"] if x.strip()]   # "namn" hittar även "namns" och "scen-namn"
         return bool(ord_) and bool(re.search(rf"(?<!\w)(?:{'|'.join(ord_)})s?(?!\w)", "\n".join([id_, *_texter(o)]).lower().replace("_", " ")))

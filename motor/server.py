@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import bilder
 import comfy
 import gast
 import karta
@@ -216,6 +217,14 @@ class Svar(BaseHTTPRequestHandler):
                 self.skicka(200, medhjalpare.avsnitt(int(vag[13:])))
             elif vag == "/api/uppslag":
                 self.skicka(200, uppslag.alla())
+            elif vag == "/api/bilder":
+                self.skicka(200, bilder.alla())
+            elif vag.startswith("/api/bilder/mini/"):
+                self.skicka_fil(bilder.mini(vag[17:]))
+            elif vag == "/api/ljud":
+                self.skicka(200, bilder.ljud())
+            elif m := re.fullmatch(r"/ljud/([\wåäö-]+)/([\wåäö -]+\.(?:wav|ogg|opus|mp3|m4a))", vag, re.I):
+                self.skicka_fil((bilder.LJUD or PRIVAT / "ljud") / m[1] / m[2])
             elif vag == "/api/karta":
                 self.skicka(200, karta.las())
             elif vag == "/api/karta/bild":
@@ -282,7 +291,7 @@ class Svar(BaseHTTPRequestHandler):
             elif self.path == "/api/sok":
                 self.skicka(200, medhjalpare.arkiv(str(data.get("text", "")), data.get("typ"), int(data.get("fran", 0))))
             elif self.path == "/api/narvaro":
-                self.skicka(200, gast.narvaro(self.vem, data, las_spelare()))
+                self.skicka(200, gast.narvaro(self.vem, data, las_spelare(), self.gast))
             elif self.path == "/api/uppslag":
                 self.skicka(200, uppslag.ta_bort(data["bort"], data.get("rev")) if "bort" in data
                             else uppslag.spara(data["post"], data.get("rev")))

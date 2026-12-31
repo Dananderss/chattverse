@@ -162,7 +162,7 @@ mark{background:#ffe27a;color:inherit}
 #skapakort .kort{flex:none}
 .upprepad{aspect-ratio:1;max-height:270px;background-size:50% 50%;border-radius:4px}
 .upprepad.hel{background-size:100% 100%}
-.gast :is(#uppslagknapp,#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag],[data-flik=skapa]){display:none}
+.gast :is(.bara-dan,#uppslagknapp,#gastknapp,#rita,#manusknapp,#mfoto,#mforslag,[data-flik=forslag],[data-flik=skapa]){display:none}
 #uppslag[open]{display:flex;flex-direction:column;gap:10px;width:min(1060px,94vw);height:88vh;background:#f6f4ef}
 .uppslagsrad{flex:1;min-height:0;display:grid;grid-template-columns:240px 1fr;gap:16px}
 .uppslagslista{display:flex;flex-direction:column;gap:8px;min-height:0}
@@ -170,18 +170,18 @@ mark{background:#ffe27a;color:inherit}
 .uppslagslista nav button{display:flex;justify-content:space-between;width:100%;border:0;background:none;text-align:left;padding:5px 8px}
 .uppslagslista nav button:hover{background:#ece9e1}
 .uppslagslista nav button.pa{background:#2459c4;color:#fff}
-#uppslag h4{margin:8px 0 3px}
+:is(#uppslag,#karaktarer) h4{margin:8px 0 3px}
 #uppslag section{overflow:auto;display:flex;flex-direction:column;gap:9px;padding:2px 8px 2px 2px}
 #uppslag section>*{flex:none}
-#uppslag textarea{width:100%}
-#uppslag article p{margin:2px 0}
-#uppslag article.oppen{border-left:4px solid #d98c00}
-#uppslag .val{display:flex;flex-wrap:wrap;gap:5px}
+:is(#uppslag,#karaktarer) textarea{width:100%}
+:is(#uppslag,#karaktarer) article p{margin:2px 0}
+:is(#uppslag,#karaktarer) article.oppen{border-left:4px solid #d98c00}
+:is(#uppslag,#karaktarer) .val{display:flex;flex-wrap:wrap;gap:5px}
 .uppslagsfalt{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px}
 .kalla{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:start}
 .kalla span{overflow-wrap:anywhere}
 .nyanteckning{display:flex;flex-direction:column;gap:6px}
-#uppslag .rad button{white-space:nowrap;flex:none}
+:is(#uppslag,#karaktarer) .rad button{white-space:nowrap;flex:none}
 .laggtill{float:right;padding:1px 7px;margin-left:8px}
 #byggfraga[open]{display:flex;flex-direction:column;gap:10px;width:min(560px,92vw);background:#f6f4ef}
 #byggfraga p{margin:0}
@@ -204,3 +204,50 @@ mark{background:#ffe27a;color:inherit}
 @keyframes snurra{to{transform:rotate(360deg)}}
 @keyframes svep{from{transform:translateY(-70px)}to{transform:translateY(70px)}}
 @media (prefers-reduced-motion:reduce){#skanning *{animation:none!important}}
+.del{border:1px solid #cfccc4;border-radius:6px;padding:7px 9px}
+.del>summary{cursor:pointer;font-weight:600}
+.del[open]>summary{margin-bottom:7px}
+.genvagar{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+body:not(.gast) .figurkategori{display:none}
+.posterbild{max-width:100%;max-height:160px;object-fit:contain}
+#poster[open],#karaktarer[open]{display:flex;flex-direction:column;gap:10px;width:min(1280px,96vw);height:90vh;background:#f6f4ef}
+:is(#poster,#karaktarer)>.rad>input{flex:1;min-width:120px}
+:is(#poster,#karaktarer)>.rad>:is(b,button){flex:none;white-space:nowrap}
+:is(#poster,#karaktarer)>.rad>select{width:auto}
+#poster p{margin:0}
+.posterdelar{flex:1;min-height:0;display:grid;grid-template-columns:1fr 340px;gap:16px}
+.bildgalleri{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));grid-auto-rows:max-content;gap:6px;align-content:start}
+.bildgalleri button{padding:0;border:3px solid transparent;background:#dedbd3;overflow:hidden}
+.bildgalleri button.pa{border-color:#2459c4}
+.bildgalleri img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
+.bildgalleri .fler{grid-column:1/-1;padding:9px}
+#poster section{overflow:auto;display:flex;flex-direction:column;gap:9px}
+#poster section img{max-width:100%;max-height:46vh;object-fit:contain;flex:none}
+.karaktarsdelar{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,2fr) 3fr;gap:18px}
+.roster{display:flex;flex-direction:column;gap:9px;min-height:0}
+.roster .val button{font-size:12.5px;padding:4px 8px}
+.roster nav{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));grid-auto-rows:max-content;gap:8px;align-content:start}
+.roster nav button{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:0 0 7px;text-align:left;overflow:hidden}
+.roster nav button>:not(img,.tom){padding:0 8px;overflow-wrap:anywhere}
+.roster nav button.pa{background:#2459c4;color:#fff}
+.roster nav img,.roster .tom{width:100%;aspect-ratio:6/5;object-fit:cover;object-position:50% 20%;background:#d8d6d0}
+#karaktarer .tom{display:flex;align-items:center;justify-content:center;font-size:44px;color:#77736b;background:#d8d6d0}
+.roster small{color:#5b5b60}
+.roster small.inne{color:#23693a}
+.roster small.klar{color:#7a5200}
+.roster button.pa small{color:inherit}
+#karaktarer>.karaktarsdelar>section{overflow:auto;display:flex;flex-direction:column;gap:10px;padding:2px 8px 12px 2px}
+#karaktarer section>*{flex:none}
+#karaktarer h3{margin:0;font-size:22px}
+#karaktarer p{margin:0}
+.karaktarshuvud{display:grid;grid-template-columns:180px 1fr;gap:14px}
+.karaktarshuvud>img,.karaktarshuvud>.tom{width:180px;height:180px;object-fit:cover;object-position:50% 20%;border-radius:6px;background:#d8d6d0}
+.karaktarshuvud>div:not(.forlagor){display:flex;flex-direction:column;gap:7px}
+.forlagor{grid-column:1/-1;display:flex;gap:7px;overflow-x:auto}
+.forlagor:empty{display:none}
+.forlagor img{height:110px;border-radius:4px;display:block}
+.stycke{display:flex;flex-direction:column;align-items:stretch;gap:3px}
+.stycke span{font-weight:600}
+.stycke small{margin-left:8px;font-weight:400;color:#5b5b60}
+.figurform{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+@media (max-width:900px){.karaktarsdelar,.posterdelar{grid-template-columns:1fr;overflow:auto}.figurform{grid-template-columns:1fr}}

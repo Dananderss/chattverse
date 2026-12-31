@@ -24,6 +24,7 @@ export const TYPER = {
   armatur: { namn: 'Lysrör', storlek: [3, 0.8, 0.35], farg: '#2b2d31' },
   trad:  { namn: 'Träd', storlek: [3.5, 6, 3.5], farg: '#5f7d4a' },
   bank:  { namn: 'Bänk', storlek: [2.2, 0.9, 0.7], farg: '#7a5a3c' },
+  poster: { namn: 'Poster', storlek: [1, 1, 0.02], farg: '#efece4', katalog: true },   // väljs bland bilderna i chatten, se poster.js
   modell: { namn: 'Blender-objekt', storlek: [1, 1, 1], farg: '#b8b8b8', katalog: true },   // väljs i katalogen, se modell.js
 };
 export const FORMER = ['Låda', 'Cylinder', 'Klot', 'Kon', 'Bord', 'Stol', 'Trappa'];
@@ -164,6 +165,15 @@ export class Varld {
     const bild = new Image();
     bild.onload = () => { t.dispose(); t.image = bild; t.needsUpdate = true; };
     bild.src = `/texturer/${encodeURIComponent(namn)}.png?v=${version}`;
+  }
+  // En egen textur med en bild ur chatten. Bildfilen hämtas bara en gång.
+  posterbild(fil, vidLaddad = () => {}) {
+    this.postrar ??= new Map(); let bild = this.postrar.get(fil);
+    if (!bild) { bild = new Image(); bild.src = `/media/chatt/${encodeURIComponent(fil)}`; this.postrar.set(fil, bild); }
+    const t = new THREE.Texture(bild); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const klar = () => { t.needsUpdate = true; vidLaddad(bild); };
+    if (bild.complete && bild.naturalWidth) queueMicrotask(klar); else bild.addEventListener('load', klar, { once: true });
+    return t;
   }
   mat(farg, textur) { return this.material.hamta(farg, textur); }
   matAv(o) { return this.material.hamta(o.farg || '#b8b8b8', o.textur, o); }   // med objektets egna egenskaper
@@ -377,6 +387,14 @@ const BYGG = {
       p.userData.video = v;
       this.vrede(g, o, id);
     }
+  },
+  // En bild ur chatten på en vägg. Den visas hel och i sina egna proportioner, hur objektet än dras ut.
+  poster(g, o, id) {
+    const [b, h, d] = o.storlek, t = this.posterbild(o.bild, bild => {
+      const f = bild.naturalWidth / bild.naturalHeight / (b / h); for (const m of [bak, fram]) m.scale.set(Math.min(1, f), Math.min(1, 1 / f), 1);
+    });
+    const bak = this.lada(g, id, this.mat(o.farg), [b, h, d], [0, 0, 0], false), fram = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+    fram.position.set(0, h / 2, d / 2 + 0.002); fram.receiveShadow = true; fram.userData.egen = true; g.add(fram);
   },
   figur(g, o, id) { byggFigur(this, g, o, id); },
   modell(g, o, id) { this.modeller.bygg(g, o, id); },
