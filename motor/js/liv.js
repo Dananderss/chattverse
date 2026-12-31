@@ -355,6 +355,15 @@ export class Liv {
     const nu = Math.sin(s.fas); s.steg = fart > 0 && forr * nu < 0; const led = !!g.userData.leder?.['ben-v'] || g.children.some(x => x.userData.led);
     sving(g, Math.sin(s.fas) * (v ? 0.4 : 0.5) * s.gang);
     g.rotation.z = Math.cos(s.fas) * (v ? 0.13 : led ? 0 : 0.04) * s.gang; g.position.y = (s.y ?? s.o.pos[1]) + (led && !v ? 0 : Math.abs(Math.cos(s.fas)) * 0.035 * s.gang);
+    if (s.liv.snubblar) this.snubbla(s, dt);
+  }
+
+  // Går ostadigt, svajar åt sidorna och snavar till framåt ibland.
+  snubbla(s, dt) {
+    const g = s.g; s.svaj = (s.svaj ?? 0) + dt; g.rotation.order = 'YXZ';
+    if ((s.snav ??= slump(2, 6)) > 0) s.snav -= dt * s.gang; else if ((s.snavat = (s.snavat ?? 0) + dt / 0.9) >= 1) { s.snavat = 0; s.snav = slump(3, 9); }
+    const p = Math.sin((s.snavat ?? 0) * Math.PI);
+    g.rotation.z += (Math.sin(s.svaj * 1.3) * 0.09 + Math.sin(s.svaj * 2.9) * 0.05) * (0.35 + 0.65 * s.gang); g.rotation.x = 0.05 * s.gang + p * 0.38; g.position.y -= p * 0.05;
   }
 
   // ------------------------------------------------------------ sitta
