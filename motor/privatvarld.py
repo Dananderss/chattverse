@@ -3,6 +3,7 @@
 Webbläsaren ser en enda värld. Ett objekt sparas i den privata filen när något av det här stämmer:
   - det har "privat": true
   - dess id har någon gång legat i den privata filen
+  - dess ledtråd på kartan pekar på ett privat objekt
   - någon av dess texter innehåller ett ord ur listan "ord" i den privata filen, till exempel ett personnamn
 Ett privat objekt blir aldrig publikt genom motorn, oavsett om det flyttas, kopieras, ångras eller återställs.
 
@@ -68,6 +69,9 @@ class Varldsfiler:
     @staticmethod
     def _ar_privat(id_, o, p):
         if o.get("privat") or o.get("typ") == "poster" or id_ in p["id"] or id_ in p["objekt"]:
+            return True
+        ledtrad = o.get("ledtrad")   # en skylt som tipsar om något privat får inte röja det
+        if isinstance(ledtrad, dict) and (ledtrad.get("till") in p["id"] or ledtrad.get("till") in p["objekt"]):
             return True
         ord_ = [re.escape(x.lower()) for x in p["ord"] if x.strip()]   # "namn" hittar även "namns" och "scen-namn"
         return bool(ord_) and bool(re.search(rf"(?<!\w)(?:{'|'.join(ord_)})s?(?!\w)", "\n".join([id_, *_texter(o)]).lower().replace("_", " ")))
